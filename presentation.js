@@ -34,12 +34,12 @@ function homeMarkup() {
     </header>
     <div class="world-grid">
       <section class="world-main">
-        <div class="world-hero" ${clubhouse.hero ? `style="--hero-image:url('${clubhouse.hero}')"` : ''}>
-          <div class="world-hero-text"><span class="kicker"><i></i> CENTRAL DE CARREIRA</span>
+        <div id="home-hero" class="world-hero">
+          <div class="world-hero-text"><span class="kicker"><i></i> CENTRAL DE CARREIRA · TEMPORADA 2027</span>
             <h1>Escolha<br>seu clube<span>.</span></h1>
-            <p>Selecione o país, a competição e o modelo de gestão.</p>
+            <p>Selecione o país, a divisão e o modelo de gestão.</p>
           </div>
-          <div class="world-hero-meta"><strong>${shortNumber(clubs.length)} clubes</strong><span>${shortNumber(worldCatalog.players.length)} perfis no catálogo</span>${clubhouse.heroCredit ? externalLink(clubhouse.heroCredit, "Foto do Morumbi") : ""}</div>
+          <div id="home-hero-meta" class="world-hero-meta"><strong>${shortNumber(clubs.length)} clubes</strong><span>${shortNumber(worldCatalog.players.length)} perfis no catálogo</span></div>
         </div>
         <div class="world-map-panel">
           <div class="map-title"><div><h2>Mapa do futebol</h2><p>Selecione um país para ver suas ligas.</p></div>
@@ -48,7 +48,7 @@ function homeMarkup() {
         </div>
       </section>
       <form id="setup-form" class="career-panel">
-        <div class="career-heading"><span class="kicker"><i></i> CONFIGURAÇÃO</span><h2>Nova carreira</h2></div>
+        <div class="career-heading"><span class="kicker"><i></i> CONFIGURAÇÃO · 2027</span><h2>Nova carreira</h2></div>
         <label for="setup-country">País</label>
         <select id="setup-country">${countries.map(iso => `<option value="${iso}">${escapeHtml(countryLabel(iso))}</option>`).join('')}</select>
         <label for="setup-league">Competição</label>
@@ -60,8 +60,13 @@ function homeMarkup() {
         <div id="home-club-card" class="home-club-card"></div>
         <fieldset><legend>Modelo de gestão</legend>
           <label class="mode"><input type="radio" name="mode" value="president" checked><span><strong>Presidente</strong><small>Mandato, aprovação e eleições.</small></span></label>
-          <label class="mode"><input type="radio" name="mode" value="saf"><span><strong>Dono da SAF</strong><small>Controle direto e gestão de executivos.</small></span></label>
+          <label class="mode"><input type="radio" name="mode" value="saf"><span><strong>Dono da SAF</strong><small>Escolha seu capital (R$ 100 mi a R$ 10 bi) e compre o clube.</small></span></label>
         </fieldset>
+        <div id="saf-capital-box" class="saf-capital-box" hidden>
+          <label for="setup-saf-capital">Capital inicial do investidor: <strong id="saf-capital-label">R$ 2,0 bi</strong></label>
+          <input id="setup-saf-capital" name="safCapital" type="range" min="100" max="10000" step="50" value="2000">
+          <div id="saf-purchase-summary" class="saf-purchase-summary"></div>
+        </div>
         <button class="primary start-career" type="submit">Iniciar carreira</button>
         <small id="setup-source" class="muted setup-source"></small>
       </form>
@@ -120,14 +125,53 @@ function wireHome(onSubmit) {
   const leagueCards = document.querySelector('#home-league-list');
   const map = document.querySelector('#world-map');
   const marker = document.querySelector('#map-selection');
+  const safBox = document.querySelector('#saf-capital-box');
+  const safInput = document.querySelector('#setup-saf-capital');
+  const safLabel = document.querySelector('#saf-capital-label');
+  const safSummary = document.querySelector('#saf-purchase-summary');
+  const heroEl = document.querySelector('#home-hero');
+  const heroMeta = document.querySelector('#home-hero-meta');
+  const startBtn = document.querySelector('.start-career');
   let hit;
   country.value = homeCountry;
+  const updateSafBox = () => {
+    const selected = byClub[club.value];
+    const mode = document.querySelector('input[name="mode"]:checked')?.value || 'president';
+    const isSaf = mode === 'saf';
+    if (safBox) safBox.hidden = !isSaf;
+    if (!selected) {
+      startBtn.disabled = true;
+      return;
+    }
+    if (!isSaf) {
+      startBtn.disabled = false;
+      return;
+    }
+    const capital = Number(safInput.value) * 1e6;
+    const comm = clubCommercialBase(selected.id);
+    const remaining = capital - comm.valuation;
+    safLabel.textContent = shortMoney(capital);
+    safSummary.innerHTML = `<div><span>Valor do clube (SAF)</span><strong>${shortMoney(comm.valuation)}</strong></div>
+      <div><span>Dívida herdada</span><strong class="negative">${shortMoney(comm.debt)}</strong></div>
+      <div><span>Caixa após compra</span><strong class="${remaining < 0 ? 'negative' : 'positive'}">${remaining < 0 ? 'Capital insuficiente' : shortMoney(remaining)}</strong></div>`;
+    startBtn.disabled = remaining < 0;
+  };
   const updateClubCard = () => {
     const selected = byClub[club.value];
     const venue = selected && clubhouse.clubs[selected.id]?.stadium;
+    const comm = selected ? clubCommercialBase(selected.id) : null;
     document.querySelector('#home-club-card').innerHTML = selected ? `${clubEmblem(selected)}<span>
-      <strong>${escapeHtml(selected.name)}</strong><small>${escapeHtml(venue?.name ?? byLeague[selected.leagueId].name)}</small></span>` : '';
-    document.querySelector('.start-career').disabled = !selected;
+      <strong>${escapeHtml(selected.name)}</strong><small>${escapeHtml(venue?.name ?? byLeague[selected.leagueId].name)}${comm ? ' · SAF: ' + shortMoney(comm.valuation) : ''}</small></span>` : '';
+    if (selected && heroEl) {
+      const heroImg = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(selected, venue?.name || selected.name) : '');
+      heroEl.style.setProperty('--hero-image', heroImg ? `url('${heroImg}')` : 'none');
+      if (heroMeta) {
+        heroMeta.innerHTML = `<strong>${escapeHtml(venue?.name ?? selected.name)}</strong>
+          <span>${venue?.capacity ? shortNumber(venue.capacity) + ' lugares · ' : ''}${shortNumber(clubs.length)} clubes jogáveis</span>
+          ${venue?.imageSource ? externalLink(venue.imageSource, 'Foto do estádio') : `<span>${escapeHtml(byLeague[selected.leagueId].name)}</span>`}`;
+      }
+    }
+    updateSafBox();
   };
   const updateClubs = () => {
     const chosen = byLeague[league.value];
@@ -147,7 +191,7 @@ function wireHome(onSubmit) {
       ${leagueCrest(item.id, item.id.slice(0,3).toUpperCase())}<span>${escapeHtml(item.name)}</span><small>${item.clubs.length}</small></button>`).join('');
     const formats = document.querySelector('#local-formats');
     formats.hidden = homeCountry !== 'BRA';
-    formats.innerHTML = homeCountry === 'BRA' ? ['c','d','paulista','carioca'].map(id =>
+    formats.innerHTML = homeCountry === 'BRA' ? ['estaduais','intercontinental','paulista','carioca'].map(id =>
       `<button type="button" class="text-button" data-action="format-select" data-id="${id}">${competitionFormats[id].name} ↗</button>`).join('') : '';
     marker.textContent = countryLabel(homeCountry);
     hit = paintMap(map, homeCountry);
@@ -156,6 +200,8 @@ function wireHome(onSubmit) {
   country.addEventListener('change',updateCountry);
   league.addEventListener('change',updateClubs);
   club.addEventListener('change',updateClubCard);
+  safInput?.addEventListener('input', updateSafBox);
+  document.querySelectorAll('input[name="mode"]').forEach(el => el.addEventListener('change', updateSafBox));
   leagueCards.addEventListener('click', event => {
     const button = event.target.closest('[data-league]');
     if (button) { league.value = button.dataset.league; updateClubs(); }
@@ -186,7 +232,8 @@ function trophyImage(name) {
 }
 function venuePanel(club) {
   const venue = clubhouse.clubs[club.id]?.stadium;
-  return `<section class="venue-panel ${venue?.image ? 'has-photo' : ''}" ${venue?.image ? `style="--venue-image:url('${venue.image}')"` : ''}>
+  const img = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(club, venue?.name || club.name) : '');
+  return `<section class="venue-panel ${img ? 'has-photo' : ''}" ${img ? `style="--venue-image:url('${img}')"` : ''}>
     <div><span class="kicker"><i></i> ESTÁDIO</span><h2>${escapeHtml(venue?.name ?? 'Estádio sem ficha')}</h2>
      <p>${venue?.capacity ? shortNumber(venue.capacity) + ' lugares' : ''}${venue?.imageSource ? ' · ' + externalLink(venue.imageSource,'Foto e fonte') : ''}</p></div></section>`;
 }
@@ -204,6 +251,12 @@ function recordsPage() {
   const honours = data.honours ?? [];
   return `<div class="section-intro"><span class="kicker"><i></i> IDENTIDADE DO CLUBE</span><h1>Clube e história</h1></div>
     ${venuePanel(club)}
+    <section class="club-records"><div class="page-heading"><div><h2>Uniforme & Patrocinadores</h2><p class="muted">Fornecedora: <strong>${escapeHtml(state.supplier || 'Oficial')}</strong> · Gerencie os espaços de patrocínio na aba Finanças.</p></div></div>
+      <div class="panel kit-showcase">
+        <div class="kit-preview">${clubKitSvg(club, state.supplier, state.sponsors, 'front')}<span>Frente</span></div>
+        <div class="kit-preview">${clubKitSvg(club, state.supplier, state.sponsors, 'back')}<span>Costas</span></div>
+      </div>
+    </section>
     <section class="club-records"><div class="page-heading"><div><h2>Sala de troféus</h2></div>
       ${data.source ? externalLink(data.source,'Consultar história do clube') : ''}</div>
       ${honours.length ? `<div class="honour-grid">${honours.map(title => `<article class="panel trophy-card">
@@ -211,51 +264,133 @@ function recordsPage() {
       </article>`).join('')}</div>` : '<p class="muted">Histórico de conquistas ainda sem registros importados.</p>'}
     </section>`;
 }
+function traitChip(traitId) {
+  const trait = BOARD_TRAITS[traitId];
+  if (!trait) return '';
+  return `<span class="trait-chip tone-${trait.tone}" title="${escapeHtml(trait.summary + ' (' + trait.effect + ')')}">${escapeHtml(trait.label)}</span>`;
+}
+function traitChips(traits = []) {
+  return traits.length ? `<div class="trait-list">${traits.map(traitChip).join('')}</div>` : '';
+}
+function staffPortraitMarkup(person, sizeClass = '') {
+  const src = person.image || person.portrait;
+  const fallback = person.portrait && person.image ? ` data-fallback="${escapeHtml(person.portrait)}"` : '';
+  return `<img class="player-photo staff-photo ${sizeClass}" src="${escapeHtml(src)}" alt="Foto de ${escapeHtml(person.name)}" width="64" height="72" referrerpolicy="no-referrer"${fallback}>`;
+}
+function staffDetails(person) {
+  const club = person.clubId ? byClub[person.clubId] : null;
+  const traits = (person.traits ?? []).map(id => BOARD_TRAITS[id]).filter(Boolean);
+  const subtitle = club
+    ? `<div class="profile-club">${clubEmblem(club)} <span>${escapeHtml(club.name)} · ${escapeHtml(person.role)}</span></div>`
+    : `<div class="profile-club"><span>Livre no mercado de gestão · ${escapeHtml(person.role)}${person.formerClub ? ' · Ex-' + escapeHtml(person.formerClub) : ''}</span></div>`;
+  const links = [
+    person.profile ? externalLink(person.profile, 'Perfil de referência') : '',
+    person.source && person.source !== person.profile ? externalLink(person.source, 'Fonte do clube') : ''
+  ].filter(Boolean).join(' · ');
+  const canRecruit = state && canManage(state) && person.clubId !== state.clubId;
+  showDialog(escapeHtml(person.name), `<div class="profile-hero">
+    <div class="profile-identity">${staffPortraitMarkup(person, 'profile-staff-photo')}
+      <div><span class="kicker">${escapeHtml(person.role)}</span><h3>${escapeHtml(person.name)}</h3>${subtitle}</div></div>
+    <div class="profile-grade"><strong>${person.overall}</strong><small>GER</small></div></div>
+    ${person.note ? `<p class="staff-note">${escapeHtml(person.note)}</p>` : ''}
+    <div class="metrics profile-metrics">
+      ${metric('Atributo único', person.overall + ' GER', 'Nível de gestão')}
+      ${metric('Salário estimado', shortMoney(person.wage), 'Por mês')}
+      ${metric('Características', String(traits.length), traits.length ? traits.map(t => t.label).join(' · ') : 'Sem destaque')}
+    </div>
+    <h3>Características marcantes</h3>
+    ${traits.length ? `<ul class="clean-list trait-detail-list">${traits.map(trait => `<li>
+      <div class="trait-detail-head">${traitChip(trait.id)} <small class="muted">${escapeHtml(trait.effect)}</small></div>
+      <p class="muted">${escapeHtml(trait.summary)}</p></li>`).join('')}</ul>` : '<p class="muted">Sem características marcantes registradas.</p>'}
+    ${canRecruit ? `<div class="executive-actions"><button class="primary" data-action="staff-negotiate" data-id="${escapeHtml(person.id)}">${club ? 'Propor contratação (com multa)' : 'Fazer proposta (livre no mercado)'}</button></div>` : ''}
+    ${links ? `<p class="muted staff-links">${links}</p>` : ''}`, 'profile-dialog athlete-dialog');
+}
 function staffPage() {
   const club = byClub[state.clubId];
   const data = clubhouse.clubs[club.id] ?? {};
-  const staff = data.staff ?? [];
-  return `<div class="section-intro"><span class="kicker"><i></i> ORGANOGRAMA</span><h1>Bastidores</h1>
-    ${data.source ? `<p class="muted">${externalLink(data.source,'Ficha pública do clube')}${data.revision ? ' · revisão de ' + data.revision.split('-').reverse().join('/') : ''}</p>` : ''}</div>
-    ${staff.length ? `<section class="staff-grid">${staff.map(person => `<article class="panel staff-card">
-      ${person.image ? photoMarkup(person.image,person.name) : `<span class="staff-initials" aria-hidden="true">${escapeHtml(person.name.split(' ').slice(0,2).map(word=>word[0]).join(''))}</span>`}
-      <div><p class="kicker">${escapeHtml(staffRoleName(person.role))}</p><h2>${escapeHtml(person.name)}</h2>
-      ${person.profile ? externalLink(person.profile,'Ver perfil') : person.source ? externalLink(person.source,'Diretoria oficial') : ''}</div></article>`).join('')}</section>` : '<p class="muted">A comissão deste clube ainda está sem registros de fonte pública na base.</p>'}
-    <div class="page-heading staff-directory"><h2>Diretoria mundial</h2><button class="secondary" data-action="staff-search">Pesquisar profissionais</button></div>
+  const baseMembers = buildClubBoard(club.id);
+  const hired = state.hiredBoard ?? [];
+  const members = [...hired, ...baseMembers.filter(m => !hired.some(h => h.id === m.id))];
+  const summary = clubBoardSummary(club.id, [...Object.values(state.executives ?? {}), ...hired]);
+  return `<div class="section-intro"><span class="kicker"><i></i> ORGANOGRAMA E DIREÇÃO</span><h1>Bastidores</h1>
+    ${data.source ? `<p class="muted">${externalLink(data.source,'Ficha pública do clube')}${data.revision ? ' · revisão de ' + data.revision.split('-').reverse().join('/') : ''}</p>` : '<p class="muted">Diretoria, comissão e liderança técnica com atributo único (GER) e características marcantes.</p>'}</div>
+    <div class="metrics board-summary">
+      ${metric('Força da direção', summary.avgOverall + ' GER', summary.members.length + ' profissionais no organograma')}
+      ${metric('Características ativas', String(summary.activeTraits.length), summary.activeTraits.length ? summary.activeTraits.slice(0, 4).map(id => BOARD_TRAITS[id]?.label).join(' · ') : 'Nenhuma')}
+      ${metric('Diretoria mundial', shortNumber(clubs.length) + ' clubes', 'Negocie com dirigentes empregados ou livres')}
+    </div>
+    <section class="staff-grid">${members.map(person => `<button type="button" class="panel staff-card staff-card-button" data-action="staff-member" data-id="${escapeHtml(person.id)}">
+      ${staffPortraitMarkup(person)}
+      <div class="staff-card-body">
+        <div class="staff-card-top"><p class="kicker">${escapeHtml(person.role)}</p><span class="staff-ger" title="Atributo único (GER)">${person.overall}</span></div>
+        <h2>${escapeHtml(person.name)}</h2>
+        ${traitChips(person.traits)}
+      </div></button>`).join('')}</section>
+    <div class="page-heading staff-directory"><h2>Diretoria mundial</h2><button class="secondary" data-action="staff-search">Pesquisar e contratar profissionais</button></div>
     ${governance()}`;
 }
 function staffDirectory() {
-  return `<div class="filters directory-filters"><label>Nome, cargo ou clube<input id="staff-query" type="search" autocomplete="off" placeholder="Ex.: diretor, técnico, Benfica"></label>
-    <label>Base<select id="staff-kind"><option value="club">Equipes técnicas e diretorias</option><option value="coach">Treinadores da Soccer Wiki</option><option value="former">Último vínculo encerrado</option></select></label></div>
-   <div id="staff-results" aria-live="polite"><p class="muted">Digite pelo menos dois caracteres.</p></div>`;
+  return `<div class="filters directory-filters"><label>Nome, cargo ou clube<input id="staff-query" type="search" autocomplete="off" placeholder="Ex.: JP Sampaio, Luxemburgo, Base, Palmeiras"></label>
+    <label>Base<select id="staff-kind"><option value="club">Diretorias dos clubes</option><option value="free">Livres / Mercado de gestão</option><option value="coach">Treinadores da Soccer Wiki</option></select></label>
+    <label>Característica<select id="staff-trait"><option value="">Todas as características</option>${BOARD_TRAIT_LIST.map(t => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join('')}</select></label></div>
+   <div id="staff-results" aria-live="polite"><p class="muted">Digite ao menos 2 caracteres ou escolha uma característica marcante (ex.: Base).</p></div>`;
 }
 function staffResults() {
   const input = document.querySelector('#staff-query');
+  if (!input) return;
   const query = normalizeSearch(input.value.trim());
   const kind = document.querySelector('#staff-kind').value;
+  const trait = document.querySelector('#staff-trait')?.value ?? '';
   const results = document.querySelector('#staff-results');
-  if (kind === 'former') {
-    const matches = clubhouse.former.filter(person => normalizeSearch(`${person.name} ${person.role} ${person.formerClub}`).includes(query));
-    results.innerHTML = `<p class="muted">Há registro de saída do último clube listado. A disponibilidade atual precisa de confirmação.</p>
-      <ul class="clean-list">${matches.map(person => `<li><strong>${escapeHtml(person.name)}</strong><br><small>${escapeHtml(person.role)} · ${escapeHtml(person.formerClub)} · ${externalLink(person.source,'Fonte')}</small></li>`).join('')}</ul>`;
-    return;
-  }
-  if (query.length<2) {
-    results.innerHTML='<p class="muted">Digite pelo menos dois caracteres.</p>';
+  if (kind === 'free') {
+    const matches = freeAgentBoard.filter(person =>
+      (!trait || person.traits.includes(trait)) &&
+      (!query || normalizeSearch(`${person.name} ${person.role} ${person.formerClub ?? ''} ${person.traits.map(t => BOARD_TRAITS[t]?.label ?? '').join(' ')}`).includes(query)))
+      .sort((a, b) => b.overall - a.overall);
+    results.innerHTML = `<p class="muted">${matches.length} profissionais disponíveis no mercado de gestão</p>
+      <ul class="clean-list">${matches.map(person => `<li class="staff-result">
+        ${staffPortraitMarkup(person, 'small-staff-photo')}
+        <div class="staff-result-body">
+          <div class="staff-result-head"><button type="button" class="player-link" data-action="staff-member" data-id="${escapeHtml(person.id)}">${escapeHtml(person.name)}</button><span class="staff-ger">${person.overall}</span></div>
+          <small class="muted">${escapeHtml(person.role)}${person.formerClub ? ' · Ex-' + escapeHtml(person.formerClub) : ''}</small>
+          ${traitChips(person.traits)}
+        </div></li>`).join('')}</ul>`;
     return;
   }
   if (kind === 'coach') {
+    if (query.length < 2) {
+      results.innerHTML = '<p class="muted">Digite pelo menos dois caracteres para pesquisar na Soccer Wiki.</p>';
+      return;
+    }
     const matches = clubhouse.coaches.filter(([,name]) => normalizeSearch(name).includes(query));
-    const wikiBase='https://pt-br.soccerwiki.org/football-manager.php?mid=';
+    const wikiBase = 'https://pt-br.soccerwiki.org/football-manager.php?mid=';
     results.innerHTML = `<p class="muted">${shortNumber(matches.length)} encontrados · vínculos atuais não fornecidos pelo catálogo</p>
       <ul class="clean-list">${matches.slice(0,35).map(([id,name,photo]) => `<li class="staff-result">${photoMarkup(photo,name)}${externalLink(wikiBase+id,name)}</li>`).join('')}</ul>`;
     return;
   }
-  const matches = Object.entries(clubhouse.clubs).flatMap(([id,record]) => record.staff.map(person => ({
-    person,club:byClub[id]?.name ?? '',source:person.source ?? record.source
-  }))).filter(item => normalizeSearch(`${item.person.name} ${staffRoleName(item.person.role)} ${item.club}`).includes(query));
-  results.innerHTML = `<p class="muted">${matches.length} resultados</p><ul class="clean-list">${matches.slice(0,35).map(({person,club,source})=>`<li>
-    <strong>${escapeHtml(person.name)}</strong><br><small>${escapeHtml(staffRoleName(person.role))} · ${escapeHtml(club)}${source ? ' · '+externalLink(source,'Fonte') : ''}</small></li>`).join('')}</ul>`;
+  if (query.length < 2 && !trait) {
+    results.innerHTML = '<p class="muted">Digite ao menos 2 caracteres ou escolha uma característica marcante (ex.: Base).</p>';
+    return;
+  }
+  const pool = [...allClubBoardMembers(), ...freeAgentBoard];
+  const matches = pool.filter(person => {
+    if (trait && !person.traits.includes(trait)) return false;
+    if (!query) return true;
+    const clubName = person.clubId ? (byClub[person.clubId]?.name ?? '') : 'Livre mercado';
+    const traitLabels = (person.traits ?? []).map(t => BOARD_TRAITS[t]?.label ?? '').join(' ');
+    return normalizeSearch(`${person.name} ${person.role} ${clubName} ${traitLabels}`).includes(query);
+  }).sort((a, b) => Number(Boolean(b.curated || b.freeAgent)) - Number(Boolean(a.curated || a.freeAgent)) || b.overall - a.overall);
+  results.innerHTML = `<p class="muted">${shortNumber(matches.length)} resultados${matches.length > 40 ? ' · exibindo os 40 principais' : ''}</p>
+    <ul class="clean-list">${matches.slice(0, 40).map(person => {
+      const clubName = person.clubId ? (byClub[person.clubId]?.name ?? '') : 'Livre no mercado';
+      return `<li class="staff-result">
+        ${staffPortraitMarkup(person, 'small-staff-photo')}
+        <div class="staff-result-body">
+          <div class="staff-result-head"><button type="button" class="player-link" data-action="staff-member" data-id="${escapeHtml(person.id)}">${escapeHtml(person.name)}</button><span class="staff-ger">${person.overall}</span></div>
+          <small class="muted">${escapeHtml(person.role)} · ${escapeHtml(clubName)}</small>
+          ${traitChips(person.traits)}
+        </div></li>`;
+    }).join('')}</ul>`;
 }
 
 function switchProfileTab(tab) {

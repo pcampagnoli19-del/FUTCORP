@@ -12,10 +12,12 @@ const competitionFormats = {
     stages:[['Qualificação','Três fases preliminares. Quatro classificados entram na fase de grupos.'],['Fase de grupos','32 clubes em oito chaves. Dois por grupo avançam às oitavas.'],['Mata-mata','Oitavas, quartas e semifinais em ida e volta. Final em partida única.']] },
   champions: { name:'Champions League', edition:'UEFA · fase de liga 2026/27', source:'https://www.uefa.com/uefachampionsleague/competitionformat/',
     stages:[['Fase de liga','36 clubes. Oito adversários distintos, quatro partidas em casa e quatro fora.'],['Classificação','Os oito primeiros vão às oitavas. Do 9º ao 24º ao playoff.'],['Mata-mata','Playoff, oitavas, quartas e semifinais em ida e volta. Final em jogo único.']] },
-  intercontinental: { name:'Intercontinental', edition:'FIFA · edição 2025', source:'https://www.fifa.com/en/tournaments/mens/intercontinentalcup/2025',
-    stages:[['Anual · fim do ano','Seis campeões continentais. O campeão da UEFA entra diretamente na final.'],['Playoffs','AFC, CAF e OFC disputam uma vaga. CONMEBOL e Concacaf fazem o Dérbi das Américas.'],['Copa Challenger','Os dois vencedores se enfrentam. Quem vencer encara o campeão europeu.']] },
-  clubworld: { name:'Mundial de Clubes', edition:'FIFA · edição 2025', source:'https://www.fifa.com/en/tournaments/mens/club-world-cup/usa-2025',
-    stages:[['Ciclo de quatro anos','A edição de 2025 teve 32 clubes. A seguinte pertence ao ciclo de 2029.'],['Grupos','Oito chaves de quatro, em turno único. Os dois líderes avançam.'],['Mata-mata','Oitavas até a final em jogo único. Sem disputa de terceiro lugar.']] },
+  intercontinental: { name:'Intercontinental 2026', edition:'FIFA · edição dezembro/2026', source:'https://www.fifa.com/en/tournaments/mens/intercontinentalcup',
+    stages:[['Playoffs 2026','Al-Ahli (AFC) venceu Auckland City (OFC) e caiu para o Mamelodi Sundowns (CAF).'],['Dérbi das Américas','Palmeiras (CONMEBOL) × Toluca (Concacaf) em Doha.'],['Copa Challenger & Final','Vencedor encara Mamelodi Sundowns; quem passar enfrenta o PSG (UEFA) na final.']] },
+  estaduais: { name:'Estaduais (27 UF)', edition:'Brasil · 2027 · Regra Série D', source:'https://www.cbf.com.br',
+    stages:[['Todas as 27 federações','Simule qualquer um dos 27 campeonatos estaduais do Brasil (SP a TO).'],['Regra oficial Série D','Os melhores colocados de cada estadual sem divisão nacional (Séries A, B ou C) garantem vaga na Série D.'],['Final Estadual','Os dois líderes da fase classificatória decidem o título estadual em ida e volta.']] },
+  clubworld: { name:'Mundial de Clubes', edition:'FIFA · ciclo 2025–2029', source:'https://www.fifa.com/en/tournaments/mens/club-world-cup/usa-2025',
+    stages:[['Ciclo de quatro anos','A edição de 2025 teve 32 clubes. O Palmeiras (Libertadores 2026) já está garantido em 2029.'],['Grupos','Oito chaves de quatro, em turno único. Os dois líderes avançam.'],['Mata-mata','Oitavas até a final em jogo único. Sem disputa de terceiro lugar.']] },
 };
 
 const worldCupGroups = [
@@ -28,12 +30,12 @@ const worldCupGroups = [
   ['Manchester City','Wydad Casablanca','Al Ain','Juventus'],
   ['Real Madrid','Al Hilal','Pachuca','Red Bull Salzburg']
 ];
-const internationalStrength = {'Palmeiras':80,'Porto':80,'Al Ahly':71,'Inter Miami':75,'Paris Saint-Germain':91,
+const internationalStrength = {'Palmeiras':83,'Porto':80,'Al Ahly':71,'Inter Miami':75,'Paris Saint-Germain':91,
   'Atlético de Madrid':87,'Botafogo':78,'Seattle Sounders':72,'Bayern de Munique':91,'Auckland City':50,
-  'Boca Juniors':75,'Benfica':85,'Flamengo':83,'Espérance de Tunis':70,'Chelsea':86,'Los Angeles FC':73,
+  'Boca Juniors':75,'Benfica':85,'Flamengo':84,'Espérance de Tunis':70,'Chelsea':86,'Los Angeles FC':73,
   'River Plate':80,'Urawa Red Diamonds':70,'Monterrey':76,'Inter de Milão':88,'Fluminense':78,'Borussia Dortmund':86,
-  'Ulsan HD':70,'Mamelodi Sundowns':70,'Manchester City':92,'Wydad Casablanca':68,'Al Ain':72,'Juventus':86,
-  'Real Madrid':93,'Al Hilal':81,'Pachuca':74,'Red Bull Salzburg':77,'Pyramids':73,'Al Ahli':79,'Cruz Azul':77};
+  'Ulsan HD':70,'Mamelodi Sundowns':75,'Manchester City':92,'Wydad Casablanca':68,'Al Ain':72,'Juventus':86,
+  'Real Madrid':93,'Al Hilal':81,'Pachuca':74,'Red Bull Salzburg':77,'Pyramids':73,'Al Ahli':79,'Cruz Azul':77,'Toluca':78};
 const comparableName = name => name.normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
 
 function roundRobin(teams, doubleRound = false) {
@@ -292,10 +294,20 @@ function runTournament(id) {
   }
   if (id==='intercontinental') {
     const first=winners('Playoff África–Ásia–Pacífico',[['Al Ahli','Auckland City']])[0];
-    const cup=winners('Copa África–Ásia–Pacífico',[['Pyramids',first]])[0];
-    const derby=winners('Dérbi das Américas',[['Flamengo','Cruz Azul']],{neutral:true})[0];
-    const challenger=winners('Copa Challenger',[[cup,derby]],{neutral:true})[0];
-    champion=winners('Final',[['Paris Saint-Germain',challenger]],{neutral:true,extraTime:true})[0];
+    const cup=winners('Copa África–Ásia–Pacífico',[['Mamelodi Sundowns',first]])[0];
+    const derby=winners('Dérbi das Américas · Doha',[['Palmeiras','Toluca']],{neutral:true})[0];
+    const challenger=winners('Copa Challenger · Doha',[[cup,derby]],{neutral:true})[0];
+    champion=winners('Final · Al Rayyan',[['Paris Saint-Germain',challenger]],{neutral:true,extraTime:true})[0];
+  }
+  if (id==='estaduais') {
+    const uf = document.querySelector('#state-champ-uf')?.value || 'SP';
+    const sim = simulateStateChampionship(uf);
+    champion = sim.champion;
+    promoted = sim.serieDQualifiers;
+    awards.push([`Campeonato ${sim.champ.uf}`, `${sim.champ.name} · Vice: ${sim.runnerUp}`]);
+    awards.push(['Classificados para a Série D (regra estadual)', sim.serieDQualifiers.length ? sim.serieDQualifiers.join(' · ') : 'Todos os primeiros já possuem divisão nacional']);
+    makePhase(`${sim.champ.name} · Fase classificatória`, [], sim.table);
+    makePhase('Final Estadual', sim.finalMatch.games);
   }
   return {phases,promoted,relegated,champion,awards};
 }
@@ -303,17 +315,22 @@ function runTournament(id) {
 
 function formatsMarkup(active='c',result=null) {
   const format=competitionFormats[active];
+  const selectedUf = document.querySelector('#state-champ-uf')?.value || 'SP';
+  const stateSelector = active==='estaduais' && typeof BRAZIL_STATE_CHAMPS !== 'undefined'
+    ? `<label style="display:grid;gap:6px;max-width:320px;margin:10px 0 14px">Federação Estadual (27 UF)<select id="state-champ-uf">${BRAZIL_STATE_CHAMPS.map(c=>`<option value="${c.uf}" ${c.uf===selectedUf?'selected':''}>${escapeHtml(c.uf + ' — ' + c.name + ' (' + c.vagasD + ' vagas Série D)')}</option>`).join('')}</select></label>`
+    : '';
   const rendered=result ? `<section class="format-result"><div class="panel"><h3>Campeão · ${escapeHtml(result.champion)}</h3>
-    ${result.promoted.length ? `<p>Acessos · ${escapeHtml(result.promoted.join(' · '))}</p>` : ''}
+    ${result.promoted.length ? `<p>${active==='estaduais' ? 'Vagas Série D' : 'Acessos'} · ${escapeHtml(result.promoted.join(' · '))}</p>` : ''}
     ${result.awards.map(([label,name])=>`<p>${escapeHtml(label)} · ${escapeHtml(name)}</p>`).join('')}
     ${result.relegated.length ? `<p>Rebaixados · ${escapeHtml(result.relegated.join(' · '))}</p>` : ''}</div>
-    ${result.phases.map(p=>`<details class="panel"><summary>${escapeHtml(p.label)} · ${p.matches.length} jogos</summary>
+    ${result.phases.map(p=>`<details class="panel" ${active==='estaduais'?'open':''}><summary>${escapeHtml(p.label)}${p.matches.length ? ' · ' + p.matches.length + ' jogos' : ''}</summary>
       ${p.standings ? table(['Clube','PTS','V','SG'],p.standings.map(row=>`<tr><td>${escapeHtml(row.name)}</td><td>${row.p}</td><td>${row.w}</td><td>${row.gf-row.ga}</td></tr>`),'Classificação da fase') : ''}
-      <ul class="clean-list">${p.matches.map(m=>`<li><div class="format-match"><span>${escapeHtml(m.home)}</span><strong>${m.hg} × ${m.ag}</strong><span>${escapeHtml(m.away)}</span></div>${m.note ? `<small class="muted">${escapeHtml(m.note)}</small>` : ''}</li>`).join('')}</ul></details>`).join('')}</section>` : '';
+      ${p.matches.length ? `<ul class="clean-list">${p.matches.map(m=>`<li><div class="format-match"><span>${escapeHtml(m.home)}</span><strong>${m.hg} × ${m.ag}</strong><span>${escapeHtml(m.away)}</span></div>${m.note ? `<small class="muted">${escapeHtml(m.note)}</small>` : ''}</li>`).join('')}</ul>` : ''}</details>`).join('')}</section>` : '';
   return `<div class="format-nav">${Object.entries(competitionFormats).map(([id,item])=>
     `<button type="button" class="${id===active?'primary':'secondary'}" data-action="format-select" data-id="${id}">${escapeHtml(item.name)}</button>`).join('')}</div>
     <p class="kicker">${escapeHtml(format.edition)}</p><h3>${escapeHtml(format.name)}</h3>
     <div class="format-stages">${format.stages.map(([a,b])=>`<div class="panel"><strong>${escapeHtml(a)}</strong><span class="muted">${escapeHtml(b)}</span></div>`).join('')}</div>
+    ${stateSelector}
     <p>${externalLink(format.source,'Consultar regulamento e edição')}</p>
     <button class="primary" data-action="format-simulate" data-id="${active}">Simular edição</button><small class="muted"> · Resultados independentes da carreira</small>
     ${rendered}`;

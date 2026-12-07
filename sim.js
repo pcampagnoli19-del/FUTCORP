@@ -76,23 +76,89 @@ function decodeCareer(saved) {
   return {...saved, players};
 }
 
-function newGame(clubId, mode) {
+function newGame(clubId, mode, safCapital = 1000e6) {
   const year = firstSeasonYear;
   const players = playersFromRoster(year);
+  const comm = typeof clubCommercialBase === 'function' ? clubCommercialBase(clubId) : {valuation: 100e6, debt: 20e6, supplier: 'Kappa', sponsors: {}};
+  const initialCapital = clamp(Number(safCapital) || 1000e6, 100e6, 10000e6);
+  const cash = mode === 'saf'
+    ? Math.max(10e6, initialCapital - comm.valuation)
+    : Math.round(byClub[clubId].reputation ** 2 * 9500);
+  const openingNews = mode === 'saf'
+    ? [`Aquisição SAF concluída: ${byClub[clubId].name} comprado por ${new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1}).format(comm.valuation)}. Caixa restante disponível para a temporada 2027.`]
+    : ['A nova gestão começa na temporada 2027.'];
   return {
     clubId, mode, year, rosterAsOf: realRosters.asOf, month: 0, processed: 0, electionAt: 36, mandate: true, approval: 55,
-    players, table: tables(), previousTable: null, executives: {}, candidates: Object.fromEntries(roles.map(role => [role, executive()])),
-    cash: Math.round(byClub[clubId].reputation ** 2 * 9500), ledger: [], news: ['A nova gestão começa agora.'], results: []
+    players, table: tables(), previousTable: null, executives: {}, hiredBoard: [],
+    candidates: Object.fromEntries(roles.map(role => [role, executive(role)])),
+    cash, valuation: comm.valuation, debt: comm.debt, equitySold: 0,
+    supplier: comm.supplier, sponsors: comm.sponsors,
+    intlResults: [], lastCallups: [],
+    ledger: [], news: openingNews, results: []
   };
 }
-function executive() {
-  const skill = random(1, 20);
-  return {name: name(), skill, wage: 45000 + skill * 8000};
+function executive(role = 'Diretor de Futebol', excludeIds = []) {
+  const roleMatches = {
+    'CEO': ['ceo', 'president'],
+    'Diretor de Futebol': ['director', 'scout', 'base'],
+    'Diretor de Marketing': ['marketing', 'ceo', 'director']
+  };
+  const cats = roleMatches[role] ?? ['director'];
+  const pool = typeof freeAgentBoard !== 'undefined'
+    ? freeAgentBoard.filter(item => !excludeIds.includes(item.id) && (cats.includes(item.category) || role === 'Diretor de Futebol'))
+    : [];
+  if (pool.length && random(1, 100) <= 55) {
+    const picked = pick(pool);
+    return {
+      id: picked.id,
+      name: picked.name,
+      role,
+      overall: picked.overall,
+      traits: [...picked.traits],
+      wage: picked.wage,
+      image: picked.image,
+      portrait: picked.portrait,
+      profile: picked.profile,
+      note: picked.note || '',
+      freeAgent: true
+    };
+  }
+  const overall = random(64, 90);
+  const fullName = name();
+  const traits = typeof defaultTraitsForRole === 'function' ? defaultTraitsForRole(role, boardHash(fullName + overall)) : ['corporativo'];
+  const portrait = typeof boardPortraitSvg === 'function' ? boardPortraitSvg(fullName, {primary: '#1b3d4c', secondary: '#f3d28d'}, role) : null;
+  return {
+    id: 'exec-' + boardHash(fullName + role + overall),
+    name: fullName,
+    role,
+    overall,
+    traits,
+    wage: typeof boardWageFor === 'function' ? boardWageFor(overall, role) : 45000 + overall * 2000,
+    image: null,
+    portrait,
+    note: ''
+  };
 }
-const skillFor = (state, role) => state.executives[role]?.skill ?? 0;
+const execOverall = employee => employee ? (employee.overall ?? Math.round(52 + (employee.skill ?? 10) * 2)) : 0;
+const skillFor = (state, role) => {
+  const emp = state.executives[role];
+  if (!emp) return 0;
+  return emp.overall ? Math.max(1, Math.round((emp.overall - 50) / 2.2)) : (emp.skill ?? 0);
+};
 const canManage = state => state.mode === 'saf' || state.mandate;
 const squadOf = (state, clubId = state.clubId) => state.players.filter(player => player.clubId === clubId);
-const priceOf = (state, player) => Math.round(player.marketValue * (1.12 - skillFor(state, roles[1]) * 0.012));
+function priceOf(state, player) {
+  const effects = typeof boardEffectsFor === 'function' ? boardEffectsFor(state) : null;
+  const ownLeague = byClub[state.clubId]?.leagueId;
+  const playerLeague = byClub[player.clubId]?.leagueId;
+  let multiplier = 1.12 - skillFor(state, roles[1]) * 0.01;
+  if (effects && canManage(state)) {
+    multiplier -= effects.transferDiscount;
+    if (player.age !== null && player.age <= 22) multiplier -= effects.youthTransferDiscount;
+    if (ownLeague && playerLeague && ownLeague !== playerLeague) multiplier -= effects.foreignTransferDiscount;
+  }
+  return Math.round(player.marketValue * clamp(multiplier, 0.72, 1.15));
+}
 function addNews(state, message) {
   state.news.unshift(message);
   state.news.length = Math.min(state.news.length, 18);
@@ -126,11 +192,13 @@ function tally(row, scored, conceded) {
 function simulateMonth(state) {
   const squads = {};
   for (const player of state.players) (squads[player.clubId] ??= []).push(player);
+  const effects = typeof boardEffectsFor === 'function' ? boardEffectsFor(state) : null;
   const strength = Object.fromEntries(clubs.map(club => {
     const squad = squads[club.id] ?? [];
     const average = squad.reduce((sum, player) => sum + player.overall, 0) / Math.max(1, squad.length);
-    const bonus = club.id === state.clubId && canManage(state) ? skillFor(state, roles[1]) * 0.18 : 0;
-    return [club.id, average + bonus];
+    const execBonus = club.id === state.clubId && canManage(state) ? skillFor(state, roles[1]) * 0.14 : 0;
+    const boardBonus = club.id === state.clubId && canManage(state) && effects ? effects.sportingBonus : 0;
+    return [club.id, average + execBonus + boardBonus];
   }));
   state.results = [];
   for (const league of leagues) {
@@ -159,30 +227,49 @@ function advance(state) {
   }
   simulateMonth(state);
   const club = byClub[state.clubId];
+  const effects = typeof boardEffectsFor === 'function' ? boardEffectsFor(state) : null;
   const reputation = club.reputation;
   const homeGames = state.results.filter(result => result.home === club.id).length;
+  const activeSponsorsTotal = Object.values(state.sponsors ?? {}).reduce((sum, deal) => sum + (deal.monthlyValue ?? 0), 0);
+  const baseSponsor = activeSponsorsTotal > 0 ? activeSponsorsTotal : Math.round(reputation ** 2 * 285);
   const turnover = {
-    ticket: Math.round(homeGames * reputation ** 2 * 180),
-    sponsor: Math.round(reputation ** 2 * 285 * (1 + skillFor(state, roles[2]) * 0.036)),
+    ticket: Math.round(homeGames * reputation ** 2 * 180 * (1 + (effects?.ticketBonus ?? 0))),
+    sponsor: Math.round(baseSponsor * (1 + skillFor(state, roles[2]) * 0.025 + (effects?.sponsorBonus ?? 0))),
     tv: Math.round(reputation ** 2 * 420)
   };
-  const payroll = Math.round(squadOf(state).reduce((sum, player) => sum + player.wage, 0) * (1 - skillFor(state, roles[0]) * 0.012));
-  const board = Object.values(state.executives).reduce((sum, employee) => sum + employee.wage, 0);
-  const net = turnover.ticket + turnover.sponsor + turnover.tv - payroll - board;
+  const payrollDiscount = clamp(skillFor(state, roles[0]) * 0.01 + (effects?.payrollDiscount ?? 0), 0, 0.28);
+  const payroll = Math.round(squadOf(state).reduce((sum, player) => sum + player.wage, 0) * (1 - payrollDiscount));
+  const execWages = Object.values(state.executives ?? {}).reduce((sum, employee) => sum + employee.wage, 0);
+  const hiredIds = new Set(Object.values(state.executives ?? {}).map(e => e.id));
+  const extraBoardWages = (state.hiredBoard ?? []).filter(m => !hiredIds.has(m.id)).reduce((sum, m) => sum + m.wage, 0);
+  const board = execWages + extraBoardWages;
+  const debtInterest = Math.round((state.debt ?? 0) * 0.0085);
+  const net = turnover.ticket + turnover.sponsor + turnover.tv - payroll - board - debtInterest;
   state.cash += net;
-  state.ledger.unshift({year: state.year, month: state.month, ...turnover, payroll, board, net});
+  state.ledger.unshift({year: state.year, month: state.month, ...turnover, payroll, board, debtInterest, net});
   state.ledger.length = Math.min(state.ledger.length, 24);
+  if (typeof runFifaDate === 'function') runFifaDate(state);
   const points = state.results.reduce((sum, {home, hg, ag}) => sum + (hg === ag ? 1 : (home === club.id) === (hg > ag) ? 3 : 0), 0);
   const sportingEffect = state.results.length ? (points / state.results.length - 1.45) * 4 : 0;
-  state.approval = clamp(Math.round(state.approval + sportingEffect + (net < 0 ? -1 : 0.5)), 0, 100);
+  let approvalDelta = sportingEffect + (net < 0 ? -1 : 0.5 + (effects?.corporateBonus ?? 0));
+  if (approvalDelta < 0 && effects?.approvalShield) approvalDelta *= (1 - effects.approvalShield);
+  state.approval = clamp(Math.round(state.approval + approvalDelta), 0, 100);
   state.processed++;
   state.month++;
   if (state.month === 12) {
     state.year++;
     state.month = 0;
     state.yearEnd = true;
+    let promotedYouth = 0;
     state.players.forEach(player => {
       if (player.age !== null) player.age++;
+      if (player.clubId === state.clubId && effects?.basePower && player.age !== null && player.age <= 22 && player.overall < 94) {
+        const chance = clamp((effects.basePower - 55) * 1.4, 15, 65);
+        if (random(1, 100) <= chance) {
+          player.overall = Math.min(95, player.overall + (effects.basePower >= 88 && random(1, 100) <= 35 ? 2 : 1));
+          promotedYouth++;
+        }
+      }
       // Renovações automáticas mantêm os elencos utilizáveis no protótipo.
       if (player.contractUntil < state.year) {
         player.contractUntil = state.year + random(1, 3);
@@ -190,6 +277,9 @@ function advance(state) {
       }
       setValuation(player);
     });
+    if (promotedYouth > 0 && effects?.baseLeader) {
+      addNews(state, `Trabalho de Base (${effects.baseLeader.name}) evoluiu o GER de ${promotedYouth} ${promotedYouth > 1 ? 'jovens' : 'jovem'} do elenco.`);
+    }
     addNews(state, 'Temporada ' + (state.year - 1) + ' encerrada. Os elencos foram atualizados.');
   }
   if (state.mode === 'president' && state.processed === state.electionAt) {
