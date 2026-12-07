@@ -251,11 +251,64 @@ button { transition:background-color .15s,border-color .15s; }
 .local-formats button { color:var(--teal);font-size:.72rem; }
 .world-hero-meta a {font-size:.69rem;color:#ccdedf;}
 .staff-result {display:flex;gap:12px;align-items:center;}
-.staff-result .player-photo {width:42px;height:52px;margin:0;}
-.directory-filters {grid-template-columns:1.3fr 1fr;}
+.staff-result .player-photo {width:46px;height:54px;margin:0;object-fit:cover;object-position:top center;}
+.staff-result-body {min-width:0;flex:1;display:grid;gap:4px;}
+.staff-result-head {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.directory-filters {grid-template-columns:1.4fr 1fr 1fr;}
 .athlete-dialog > .dialog-head h2 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;}
 .athlete-dialog > .dialog-head {justify-content:flex-end;margin-bottom:6px;}
 .format-result details {margin-top:8px;}
+
+/* Board members, GER ratings and distinctive traits */
+.staff-grid {grid-template-columns:repeat(auto-fit,minmax(275px,1fr));}
+.staff-card-button {width:100%;text-align:left;color:var(--text);transition:border-color .15s,background-color .15s,transform .15s;align-items:flex-start;}
+.staff-card-button:hover {border-color:var(--teal);background:#153141;transform:translateY(-1px);}
+.staff-card-body {min-width:0;flex:1;display:grid;gap:6px;}
+.staff-card-top {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.staff-card h2 {font-size:1.05rem;margin:0;line-height:1.25;}
+.staff-photo {width:62px;height:70px;object-fit:cover;object-position:top center;border-radius:10px;border:1px solid var(--edge);background:#0d1e29;margin:0;flex:0 0 auto;}
+.small-staff-photo {width:50px;height:56px;}
+.profile-staff-photo {width:78px;height:86px;}
+.staff-ger {display:inline-grid;place-items:center;min-width:34px;height:26px;padding:0 7px;border-radius:7px;background:#142934;border:1px solid #547884;color:var(--accent);font-weight:850;font-size:.86rem;letter-spacing:-.02em;flex:0 0 auto;}
+.trait-list {display:flex;flex-wrap:wrap;gap:5px;margin-top:2px;}
+.trait-chip {display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:.71rem;font-weight:700;letter-spacing:.01em;border:1px solid transparent;white-space:nowrap;}
+.tone-emerald {background:#10382e;border-color:#2b7a62;color:#7ef2c8;}
+.tone-teal {background:#12363e;border-color:#347a86;color:#8fd9ce;}
+.tone-gold,.tone-amber {background:#392e14;border-color:#84682b;color:#f7d88b;}
+.tone-sky {background:#122f46;border-color:#2f6c96;color:#93d5ff;}
+.tone-indigo {background:#1d2749;border-color:#44599c;color:#b2c4ff;}
+.tone-violet {background:#2b1f44;border-color:#68489c;color:#d2b7ff;}
+.tone-rose {background:#3d1d2b;border-color:#8a3e5d;color:#ffb4cd;}
+.tone-slate {background:#1d2b35;border-color:#465f70;color:#c3d4df;}
+.staff-note {color:#d0e3e9;background:#0d1f2b;border-left:3px solid var(--accent);padding:10px 12px;border-radius:8px;font-size:.9rem;margin-bottom:14px;}
+.trait-detail-list li {display:grid;gap:5px;}
+.trait-detail-head {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.staff-links {margin-top:14px;font-size:.85rem;}
+.executive-head {display:flex;align-items:center;gap:12px;margin:10px 0 8px;}
+.executive-head > div {min-width:0;flex:1;}
+.executive-head .executive-name {margin:0;font-size:1.05rem;}
+.executive-actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;}
+
+/* SAF capital box, kit showcase, sponsors, debts, national teams & negotiations */
+.saf-capital-box {display:grid;gap:8px;padding:12px;background:#0c1c28;border:1px solid var(--edge);border-radius:9px;}
+.saf-capital-box[hidden] {display:none;}
+.saf-capital-box input[type=range] {padding:0;border:0;background:transparent;accent-color:var(--accent);}
+.saf-purchase-summary {display:grid;gap:5px;font-size:.82rem;}
+.saf-purchase-summary > div {display:flex;justify-content:space-between;gap:8px;color:var(--muted);}
+.kit-showcase {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;justify-items:center;align-items:center;padding:16px;}
+.kit-preview {display:grid;justify-items:center;gap:6px;width:100%;}
+.kit-preview span {color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;}
+.kit-svg {width:min(100%,210px);height:auto;filter:drop-shadow(0 8px 18px #0006);}
+.compact-kit .kit-svg {width:min(100%,175px);}
+.sponsor-list {display:grid;gap:8px;margin-top:10px;}
+.sponsor-slot {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;background:#0d1f2b;border:1px solid var(--edge);border-radius:9px;}
+.sponsor-slot strong,.sponsor-slot small {display:block;}
+.debt-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.offer-form {display:grid;gap:12px;margin-top:10px;}
+.offer-form label {display:grid;gap:6px;}
+.nt-list li {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:.86rem;}
+.trophy-image {object-fit:contain;background:transparent;}
 @media (max-width:640px) {
   .directory-filters {grid-template-columns:minmax(0,1fr);}
+  .kit-showcase {grid-template-columns:minmax(0,1fr);}
 }

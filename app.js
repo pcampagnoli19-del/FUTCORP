@@ -12,6 +12,7 @@ const pages = [
   ['records', '◇', 'Clube e história'],
   ['squad', '♙', 'Elenco'],
   ['market', '⇄', 'Transferências'],
+  ['national', '★', 'Seleções'],
   ['catalog', '◎', 'Catálogo mundial'],
   ['finance', '▥', 'Finanças'],
   ['league', '≡', 'Competições']
@@ -52,6 +53,7 @@ function showDialog(title, content, kind = '') {
 }
 function sourceLink(leagueId) {
   const source = realRosters.sources[leagueId];
+  if (!source) return '';
   const date = source.date.split('-').reverse().join('/');
   const production = source.productionUrl ? ` · <a href="${escapeHtml(source.productionUrl)}" target="_blank" rel="noopener noreferrer">Produção</a>` : '';
   return `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.name)}</a> · ${date}${production}`;
@@ -63,8 +65,14 @@ function setup() {
     const form = new FormData(event.currentTarget);
     const clubId = form.get('clubId');
     if (!byClub[clubId]) return;
+    const mode = form.get('mode');
+    const safCapital = Number(form.get('safCapital') || 2000) * 1e6;
+    if (mode === 'saf' && safCapital < clubCommercialBase(clubId).valuation) {
+      notify('Capital insuficiente para comprar a SAF deste clube.');
+      return;
+    }
     if (state && !confirm('Iniciar outra carreira substituirá o progresso salvo. Continuar?')) return;
-    state = newGame(clubId, form.get('mode'));
+    state = newGame(clubId, mode, safCapital);
     page = 'overview';
     filters = {league: '', position: '', overall: 0, query: ''};
     marketPage = 0;
@@ -85,7 +93,9 @@ function overview() {
   const next = fixturesAt(club.leagueId, state.month).find(pair => pair.includes(club.id));
   const opponent = next && byClub[next.find(id => id !== club.id)];
   const recent = state.ledger[0];
-  return `<section class="hero club-hero" style="--primary:${club.primary};--secondary:${club.secondary};${clubhouse.clubs[club.id]?.stadium?.image ? "--hero-image:url('" + clubhouse.clubs[club.id].stadium.image + "')" : ''}">
+  const venue = clubhouse.clubs[club.id]?.stadium;
+  const heroBg = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(club, venue?.name || club.name) : '');
+  return `<section class="hero club-hero" style="--primary:${club.primary};--secondary:${club.secondary};${heroBg ? "--hero-image:url('" + heroBg + "')" : ''}">
     <div><span class="eyebrow">${byLeague[club.leagueId].name}</span><h1>${club.name}</h1><p>${office()}</p></div>
     ${clubEmblem(club, 'large')}
   </section>
@@ -116,10 +126,20 @@ function governance() {
     const hired = state.executives[role];
     const candidate = state.candidates[role];
     const employee = hired ?? candidate;
+    const ger = execOverall(employee);
+    const portrait = employee.image || employee.portrait || boardPortraitSvg(employee.name, byClub[state.clubId], role);
+    const fallback = employee.portrait && employee.image ? ` data-fallback="${escapeHtml(employee.portrait)}"` : '';
     return panel(role, `<p class="muted">${impact[index]}</p><p class="status">${hired ? 'Em exercício' : 'Candidato disponível'}</p>
-      <p class="executive-name">${employee.name}</p><p>Habilidade <strong>${employee.skill}/20</strong></p><p>${money(employee.wage)} / mês</p>
-      <button class="${hired ? 'secondary' : 'primary'}" data-action="${hired ? 'fire' : 'hire'}" data-id="${index}">${hired ? 'Demitir' : 'Nomear'}</button>
-      ${hired ? '' : `<button class="text-button" data-action="candidate" data-id="${index}">Buscar outro candidato</button>`}`);
+      <div class="executive-head">
+        <img class="player-photo staff-photo small-staff-photo" src="${escapeHtml(portrait)}" alt="Foto de ${escapeHtml(employee.name)}" width="54" height="60" referrerpolicy="no-referrer"${fallback}>
+        <div><div class="staff-card-top"><p class="executive-name">${escapeHtml(employee.name)}</p><span class="staff-ger" title="Atributo único (GER)">${ger}</span></div>
+        <p class="muted">${money(employee.wage)} / mês</p></div>
+      </div>
+      ${traitChips(employee.traits ?? [])}
+      <div class="executive-actions">
+        <button class="${hired ? 'secondary' : 'primary'}" data-action="${hired ? 'fire' : 'hire'}" data-id="${index}">${hired ? 'Demitir' : 'Nomear'}</button>
+        ${hired ? '' : `<button class="text-button" data-action="candidate" data-id="${index}">Buscar outro candidato</button>`}
+      </div>`);
   }).join('') + '</div>';
 }
 function table(headers, rows, caption) {
@@ -163,15 +183,53 @@ function market() {
     </div><div id="market-results">${marketResults()}</div>`;
 }
 function finances() {
+  const club = byClub[state.clubId];
   const recent = state.ledger[0];
-  if (!recent) return `<h1>Finanças</h1>${metric('Caixa disponível', money(state.cash), 'Avance o mês para fechar o primeiro balanço.')}`;
-  return `<h1>Finanças</h1><div class="metrics">
-    ${metric('Caixa disponível', shortMoney(state.cash), 'Saldo atual do clube')}
-    ${metric('Resultado operacional', shortMoney(recent.net), months[recent.month] + ' de ' + recent.year)}
-    ${metric('Folha total', shortMoney(recent.payroll + recent.board), 'Jogadores e diretoria')}
-    </div>${table(['Mês', 'Bilheteria', 'Patrocínio', 'TV', 'Folha do elenco', 'Diretoria', 'Resultado'], state.ledger.map(entry =>
-    `<tr><td>${months[entry.month]} ${entry.year}</td>${['ticket','sponsor','tv','payroll','board','net'].map(key =>
-      `<td class="${key === 'net' ? entry.net < 0 ? 'negative' : 'positive' : ''}">${money(entry[key])}</td>`).join('')}</tr>`), 'Balanço mensal')}`;
+  const debt = state.debt ?? 0;
+  const isBrazil = (clubhouse.geography[club.leagueId] ?? '') === 'BRA';
+  const activeSponsorsTotal = Object.values(state.sponsors ?? {}).reduce((sum, deal) => sum + (deal.monthlyValue ?? 0), 0);
+  const sponsorSlotsHtml = SPONSOR_SLOTS.map(slot => {
+    const deal = state.sponsors?.[slot.id];
+    return `<div class="sponsor-slot">
+      <div><strong>${escapeHtml(slot.label)}</strong><small class="muted">${deal ? `${escapeHtml(deal.brandName)} · ${shortMoney(deal.monthlyValue)}/mês` : 'Espaço livre na camisa'}</small></div>
+      <button class="secondary small" data-action="sponsor-open" data-id="${slot.id}" ${canManage(state) ? '' : 'disabled'}>${deal ? 'Trocar' : 'Negociar'}</button>
+    </div>`;
+  }).join('');
+  const investorsHtml = INVESTOR_OFFERS.map(inv => {
+    const inflow = Math.round((state.valuation ?? 200e6) * inv.factor);
+    const debtAdd = Math.round((state.valuation ?? 200e6) * inv.debtAdd);
+    const blocked = (inv.equity > 0 && (state.equitySold ?? 0) + inv.equity > 49) || !canManage(state);
+    return `<div class="sponsor-slot">
+      <div><strong>${escapeHtml(inv.name)}</strong><small class="muted">${escapeHtml(inv.desc)} (+${shortMoney(inflow)}${debtAdd ? ' · +' + shortMoney(debtAdd) + ' dívida' : ''})</small></div>
+      <button class="secondary small" data-action="investor-deal" data-id="${inv.id}" ${blocked ? 'disabled' : ''}>Captar</button>
+    </div>`;
+  }).join('');
+  return `<h1>Finanças & Comercial</h1>
+    <div class="metrics">
+      ${metric('Caixa disponível', shortMoney(state.cash), recent ? 'Resultado mensal: ' + shortMoney(recent.net) : 'Saldo atual do clube')}
+      ${metric('Dívida real', shortMoney(debt), debt > 0 ? 'Juros ~0,85%/mês · ' + shortMoney(Math.round(debt * 0.0085)) : 'Clube sem dívidas!')}
+      ${metric('Patrocínios ativos', shortMoney(activeSponsorsTotal) + '/mês', `Fornecedora: ${state.supplier || 'Oficial'} · ${Object.keys(state.sponsors ?? {}).length}/${SPONSOR_SLOTS.length} espaços`)}
+    </div>
+    <div class="dashboard-grid">
+      ${panel('Camisa & Espaços de Patrocínio', `${isBrazil ? '<p class="muted" style="font-size:.82rem;margin-bottom:10px">Lei 2027: casas de apostas (bets) proibidas no futebol brasileiro. Apenas marcas reais autorizadas.</p>' : ''}
+        <div class="kit-showcase compact-kit">
+          <div class="kit-preview">${clubKitSvg(club, state.supplier, state.sponsors, 'front')}<span>Frente</span></div>
+          <div class="kit-preview">${clubKitSvg(club, state.supplier, state.sponsors, 'back')}<span>Costas</span></div>
+        </div>
+        <div class="sponsor-list">${sponsorSlotsHtml}</div>`)}
+      ${panel('Dívidas & Investidores', `<p class="muted">Valuation do clube: <strong>${shortMoney(state.valuation ?? 200e6)}</strong> · Participação vendida: <strong>${state.equitySold ?? 0}%</strong></p>
+        <div class="debt-actions">
+          <button class="secondary small" data-action="debt-pay" data-id="10" ${debt > 0 && canManage(state) ? '' : 'disabled'}>Amortizar 10%</button>
+          <button class="secondary small" data-action="debt-pay" data-id="25" ${debt > 0 && canManage(state) ? '' : 'disabled'}>Amortizar 25%</button>
+          <button class="primary small" data-action="debt-pay" data-id="100" ${debt > 0 && canManage(state) ? '' : 'disabled'}>Quitar dívida</button>
+        </div>
+        <h3 style="margin:14px 0 8px">Captação com investidores</h3>
+        <div class="sponsor-list">${investorsHtml}</div>`)}
+    </div>
+    ${recent ? table(['Mês', 'Bilheteria', 'Patrocínio', 'TV', 'Elenco', 'Diretoria', 'Juros', 'Resultado'], state.ledger.map(entry =>
+      `<tr><td>${months[entry.month]} ${entry.year}</td>${['ticket','sponsor','tv','payroll','board','debtInterest','net'].map(key =>
+        `<td class="${key === 'net' ? entry.net < 0 ? 'negative' : 'positive' : ''}">${money(entry[key] ?? 0)}</td>`).join('')}</tr>`), 'Balanço mensal')
+      : '<div class="panel"><p class="muted">Avance o mês para fechar o primeiro balanço financeiro de 2027.</p></div>'}`;
 }
 function competition() {
   const league = byLeague[byClub[state.clubId].leagueId];
@@ -179,12 +237,12 @@ function competition() {
   const year = state.year - Number(state.yearEnd) - Number(previousSeason && Boolean(state.previousTable));
   const standings = league.clubs.map(club => ({club, ...source[league.id][club.id]}))
     .sort((a, b) => b.p - a.p || (b.gp - b.gc) - (a.gp - a.gc) || b.gp - a.gp || a.club.name.localeCompare(b.club.name, 'pt-BR'));
-  return `<div class="page-heading"><div><h1>${league.name}</h1><p class="muted">Classificação · Temporada ${year}</p></div><button class="secondary" data-action="formats-open">Competições e formatos</button>
+  return `<div class="page-heading"><div><h1>${league.name}</h1><p class="muted">Classificação · Temporada ${year}</p></div><button class="secondary" data-action="formats-open">Competições, Estaduais e Intercontinental 2026</button>
     ${state.previousTable ? `<button class="secondary" data-action="season">${previousSeason ? 'Ver temporada atual' : 'Ver temporada anterior'}</button>` : ''}</div>` +
     table(['#', 'Clube', 'PTS', 'J', 'V', 'E', 'D', 'GP', 'GC', 'SG'], standings.map(({club, p, j, v, e, d, gp, gc}, index) =>
       `<tr class="${club.id === state.clubId ? 'own-club' : ''}"><td>${index + 1}</td><td><div class="club-cell">${clubEmblem(club)} ${club.name}</div></td><td><strong>${p}</strong></td><td>${j}</td><td>${v}</td><td>${e}</td><td>${d}</td><td>${gp}</td><td>${gc}</td><td>${gp - gc}</td></tr>`), 'Classificação da liga');
 }
-const renderPage = {catalog, overview, board: staffPage, records: recordsPage, squad: squadPage, market, finance: finances, league: competition};
+const renderPage = {catalog, overview, board: staffPage, records: recordsPage, squad: squadPage, market, national: nationalTeamsPage, finance: finances, league: competition};
 function render() {
   if (!state) return setup();
   const club = byClub[state.clubId];
@@ -212,10 +270,18 @@ function externalLink(url, label) {
   return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
 }
 function photoMarkup(photo, name) {
-  return photo?.startsWith('https://') || /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(photo ?? '')
+  return photo?.startsWith('https://') || /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(photo ?? '')
     ? `<img class="player-photo" src="${escapeHtml(photo)}" alt="Foto de ${escapeHtml(name)}" width="88" height="88" referrerpolicy="no-referrer">` : '';
 }
 document.addEventListener('error', event => {
+  if (event.target.matches('.player-photo[data-fallback]')) {
+    const fallback = event.target.dataset.fallback;
+    delete event.target.dataset.fallback;
+    if (fallback && event.target.src !== fallback) {
+      event.target.src = fallback;
+      return;
+    }
+  }
   if (event.target.matches('.player-photo, .crest-tile img, img.league-emblem')) event.target.remove();
 }, true);
 
@@ -307,8 +373,11 @@ function buy(player) {
   notify('Transferência concluída.');
 }
 document.addEventListener('input', event => {
-  if (['staff-query','staff-kind'].includes(event.target.id)) staffResults();
+  if (['staff-query', 'staff-kind', 'staff-trait'].includes(event.target.id)) staffResults();
   if (['catalog-query', 'catalog-kind'].includes(event.target.id)) catalogResults();
+});
+document.addEventListener('change', event => {
+  if (['staff-kind', 'staff-trait'].includes(event.target.id)) staffResults();
 });
 app.addEventListener('input', event => {
   const {filter} = event.target.dataset;
@@ -337,6 +406,64 @@ document.addEventListener('click', event => {
       <p>${externalLink(wiki + '/player.php?pid=' + entry.id, 'Consultar perfil e histórico de clubes')}</p>`);
   }
   if (action === 'staff-search') showDialog('Diretoria mundial', staffDirectory(), 'profile-dialog');
+  if (action === 'staff-member') {
+    const person = getBoardMemberById(id) || (state?.hiredBoard ?? []).find(m => m.id === id);
+    if (person) staffDetails(person);
+  }
+  if (action === 'staff-negotiate') {
+    const person = getBoardMemberById(id);
+    if (person) openStaffNegotiation(person);
+  }
+  if (action === 'sponsor-open') {
+    const slot = SPONSOR_SLOTS.find(s => s.id === id);
+    if (!slot || !canManage(state)) return;
+    const offers = availableSponsorOffers(state, id);
+    showDialog(`Patrocínio · ${slot.label}`, `<p class="muted">Selecione uma marca real para ocupar <strong>${escapeHtml(slot.label)}</strong> na camisa.</p>
+      <ul class="clean-list">${offers.map(o => `<li class="sponsor-slot">
+        <div><strong>${escapeHtml(o.brand.name)}</strong><small class="muted">${escapeHtml(o.brand.sector)} · ${money(o.monthlyValue)} / mês (${o.years} anos)</small></div>
+        <button class="primary small" data-action="sponsor-sign" data-id="${slot.id}:${o.brand.id}">Assinar</button>
+      </li>`).join('')}</ul>`, 'profile-dialog');
+  }
+  if (action === 'sponsor-sign') {
+    const [slotId, brandId] = id.split(':');
+    const slot = SPONSOR_SLOTS.find(s => s.id === slotId);
+    const brand = BRAND_BY_ID[brandId];
+    if (!slot || !brand || !canManage(state)) return;
+    const val = sponsorMonthlyValue(byClub[state.clubId], slot, brand);
+    state.sponsors ??= {};
+    state.sponsors[slotId] = {brandId: brand.id, brandName: brand.name, monthlyValue: val, untilYear: state.year + 2};
+    addNews(state, `Novo patrocínio: ${brand.name} assinou para ${slot.label} por ${shortMoney(val)}/mês.`);
+    dialog.close();
+    save();
+    render();
+    notify(`Patrocínio fechado com ${brand.name}!`);
+  }
+  if (action === 'debt-pay') {
+    const pct = Number(id) / 100;
+    const amount = Math.round((state.debt ?? 0) * pct);
+    if (amount <= 0) return;
+    if (state.cash < amount) return notify(`Caixa insuficiente para amortizar ${shortMoney(amount)}.`);
+    state.cash -= amount;
+    state.debt = Math.max(0, state.debt - amount);
+    addNews(state, `Amortização de dívida: ${shortMoney(amount)} pagos. Dívida restante: ${shortMoney(state.debt)}.`);
+    save();
+    render();
+    notify('Dívida amortizada com sucesso.');
+  }
+  if (action === 'investor-deal') {
+    const inv = INVESTOR_OFFERS.find(i => i.id === id);
+    if (!inv || !canManage(state)) return;
+    if (inv.equity > 0 && (state.equitySold ?? 0) + inv.equity > 49) return notify('Limite de 49% de venda de participação atingido.');
+    const inflow = Math.round((state.valuation ?? 200e6) * inv.factor);
+    const debtAdd = Math.round((state.valuation ?? 200e6) * inv.debtAdd);
+    state.cash += inflow;
+    state.debt = (state.debt ?? 0) + debtAdd;
+    state.equitySold = (state.equitySold ?? 0) + inv.equity;
+    addNews(state, `Aporte captado (${inv.name}): +${shortMoney(inflow)} no caixa.`);
+    save();
+    render();
+    notify(`Aporte de ${shortMoney(inflow)} creditado em caixa!`);
+  }
   if (action === 'formats-open') showDialog('Competições e formatos', formatsMarkup(), 'profile-dialog wide-dialog');
   if (action === 'format-select') showDialog('Competições e formatos', formatsMarkup(id), 'profile-dialog wide-dialog');
   if (action === 'format-simulate') showDialog('Competições e formatos', formatsMarkup(id, runTournament(id)), 'profile-dialog wide-dialog');
@@ -378,12 +505,13 @@ document.addEventListener('click', event => {
   if (['hire', 'fire', 'candidate'].includes(action) && state.mode === 'saf') {
     const role = roles[Number(id)];
     if (!role) return;
+    const taken = [...Object.values(state.executives), ...Object.values(state.candidates)].map(item => item?.id).filter(Boolean);
     if (action === 'hire') state.executives[role] = state.candidates[role];
     if (action === 'fire') {
       delete state.executives[role];
-      state.candidates[role] = executive();
+      state.candidates[role] = executive(role, taken);
     }
-    if (action === 'candidate') state.candidates[role] = executive();
+    if (action === 'candidate') state.candidates[role] = executive(role, taken);
     save();
     render();
   }
@@ -395,8 +523,24 @@ document.addEventListener('click', event => {
     const player = state.players.find(item => item.id === id);
     if (!player) return;
     if (action === 'player') playerDetails(player);
-    if (action === 'bid') bid(player);
+    if (action === 'bid') openPlayerNegotiation(player);
     if (action === 'buy') buy(player);
+  }
+});
+document.addEventListener('submit', event => {
+  if (event.target.id === 'player-offer-form') {
+    event.preventDefault();
+    const player = state?.players.find(item => item.id === event.target.dataset.id);
+    if (!player) return;
+    const form = new FormData(event.target);
+    evaluatePlayerOffer(player, Number(form.get('fee')), Number(form.get('wage')), Number(form.get('years')));
+  }
+  if (event.target.id === 'staff-offer-form') {
+    event.preventDefault();
+    const person = getBoardMemberById(event.target.dataset.id);
+    if (!person) return;
+    const form = new FormData(event.target);
+    evaluateStaffOffer(person, String(form.get('role')), Number(form.get('wage')));
   }
 });
 render();
