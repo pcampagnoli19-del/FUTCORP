@@ -45,7 +45,10 @@ const REAL_BRANDS = [
   {id: 'pagbank', name: 'PagBank', sector: 'Fintech', region: 'BRA', color: '#00a868', tier: 87},
   {id: 'btg', name: 'BTG Pactual', sector: 'Banco', region: 'BRA', color: '#001e62', tier: 92},
   {id: 'neoenergia', name: 'Neoenergia', sector: 'Energia', region: 'BRA', color: '#5c9f24', tier: 85},
-  {id: 'ezze', name: 'Ezze Seguros', sector: 'Seguros', region: 'BRA', color: '#0b2b5b', tier: 80},
+  {id: 'ezze', name: 'Ezze Seguros', sector: 'Seguros', region: 'BRA', color: '#0b2b5b', tier: 82},
+  {id: 'bmg', name: 'Banco BMG', sector: 'Banco', region: 'BRA', color: '#f37021', tier: 84},
+  {id: 'appgas', name: 'Appgas', sector: 'Tecnologia', region: 'BRA', color: '#00a868', tier: 78},
+  {id: 'leapmotor', name: 'Leapmotor', sector: 'Automotivo', region: 'ALL', color: '#1b3d2f', tier: 88},
   // Internacionais
   {id: 'emirates', name: 'Emirates', sector: 'Aviação', region: 'INT', color: '#d71921', tier: 98},
   {id: 'qatar', name: 'Qatar Airways', sector: 'Aviação', region: 'INT', color: '#5c0632', tier: 97},
@@ -61,42 +64,43 @@ const REAL_BRANDS = [
 
 const BRAND_BY_ID = Object.fromEntries(REAL_BRANDS.map(b => [b.id, b]));
 
+// Patrocinadores REAIS não-bet de cada clube. Clubes cujo máster era casa de apostas começam com o espaço Máster LIVRE em 2027!
 const CURATED_COMMERCIAL = {
-  'bra-FLA': {valuation: 1850e6, debt: 350e6, supplier: 'Adidas', pattern: 'horizontal', sponsors: {master: 'brb', omoplata: 'mercadolivre', manga: 'cimed', barra_frente: 'tim', costas_sup: 'petrobras'}},
-  'bra-PAL': {valuation: 1750e6, debt: 480e6, supplier: 'Puma', pattern: 'solid', sponsors: {master: 'crefisa', omoplata: 'sil', manga: 'cimed', costas_sup: 'byd'}},
-  'bra-COR': {valuation: 1550e6, debt: 2400e6, supplier: 'Nike', pattern: 'solid', sponsors: {master: 'ezze', omoplata: 'elgin', manga: 'assai', barra_frente: 'brahma'}},
-  'bra-SAO': {valuation: 1450e6, debt: 970e6, supplier: 'New Balance', pattern: 'tricolor', sponsors: {master: 'ademicon', omoplata: 'elgin', manga: 'vivo', costas_sup: 'byd'}},
-  'bra-CAM': {valuation: 1250e6, debt: 1400e6, supplier: 'Adidas', pattern: 'vertical', sponsors: {master: 'inter', omoplata: 'gerdau', manga: 'mrv', barra_frente: 'bh'}},
-  'bra-CRU': {valuation: 1150e6, debt: 700e6, supplier: 'Adidas', pattern: 'solid', sponsors: {master: 'bh', omoplata: 'cimed', manga: 'gerdau', costas_sup: 'pagbank'}},
-  'bra-GRE': {valuation: 1050e6, debt: 560e6, supplier: 'Umbro', pattern: 'tricolor', sponsors: {master: 'banrisul', omoplata: 'unimed', manga: 'sicredi'}},
-  'bra-INT': {valuation: 1020e6, debt: 850e6, supplier: 'Adidas', pattern: 'solid', sponsors: {master: 'banrisul', omoplata: 'unimed', manga: 'sicredi'}},
-  'bra-BOT': {valuation: 1100e6, debt: 900e6, supplier: 'Reebok', pattern: 'vertical', sponsors: {master: 'btg', omoplata: 'claro', manga: 'neoenergia'}},
-  'bra-FLU': {valuation: 960e6, debt: 750e6, supplier: 'Umbro', pattern: 'tricolor', sponsors: {master: 'unimed', omoplata: 'tim', manga: 'brahma'}},
-  'bra-SAN': {valuation: 920e6, debt: 640e6, supplier: 'Umbro', pattern: 'solid', sponsors: {master: 'magalu', omoplata: 'vivo', manga: 'seara'}},
-  'bra-VAS': {valuation: 880e6, debt: 780e6, supplier: 'Kappa', pattern: 'sash', sponsors: {master: 'inter', omoplata: 'claro', manga: 'brahma'}},
-  'bra-BAH': {valuation: 860e6, debt: 280e6, supplier: 'Puma', pattern: 'tricolor', sponsors: {master: 'neoenergia', omoplata: 'hapvida', manga: 'assai'}},
-  'bra-CAP': {valuation: 780e6, debt: 180e6, supplier: 'Umbro', pattern: 'sash', sponsors: {master: 'sicredi', omoplata: 'claro', manga: 'sadia'}},
-  'bra-BRA': {valuation: 720e6, debt: 120e6, supplier: 'Puma', pattern: 'solid', sponsors: {master: 'redbull', omoplata: 'byd'}},
-  'brb-FOR': {valuation: 620e6, debt: 95e6, supplier: 'Volt', pattern: 'horizontal', sponsors: {master: 'hapvida', omoplata: 'assai', manga: 'unimed'}},
-  'bra-VIT': {valuation: 420e6, debt: 240e6, supplier: 'Volt', pattern: 'horizontal', sponsors: {master: 'neoenergia', omoplata: 'hapvida'}},
-  'bra-CFC': {valuation: 460e6, debt: 210e6, supplier: 'Diadora', pattern: 'horizontal', sponsors: {master: 'sicredi', omoplata: 'unimed'}},
-  'brb-NOV': {valuation: 260e6, debt: 45e6, supplier: 'Physicus', pattern: 'horizontal', sponsors: {master: 'sicredi', omoplata: 'sadia'}},
-  'brb-JUV': {valuation: 280e6, debt: 65e6, supplier: '19Treze', pattern: 'vertical', sponsors: {master: 'banrisul', omoplata: 'unimed'}},
-  'brb-VIL': {valuation: 240e6, debt: 85e6, supplier: 'Volt', pattern: 'solid', sponsors: {master: 'sadia', omoplata: 'unimed'}},
-  'esp-RMA': {valuation: 6200e6, debt: 1100e6, supplier: 'Adidas', pattern: 'solid', sponsors: {master: 'emirates', manga: 'hp'}},
-  'esp-BAR': {valuation: 5400e6, debt: 2100e6, supplier: 'Nike', pattern: 'vertical', sponsors: {master: 'spotify', manga: 'rakuten'}},
-  'eng-MCI': {valuation: 5200e6, debt: 450e6, supplier: 'Puma', pattern: 'solid', sponsors: {master: 'etihad'}},
-  'eng-ARS': {valuation: 4400e6, debt: 520e6, supplier: 'Adidas', pattern: 'solid', sponsors: {master: 'emirates'}},
-  'eng-LIV': {valuation: 4800e6, debt: 480e6, supplier: 'Nike', pattern: 'solid', sponsors: {master: 'stanchart'}},
-  'fra-PSG': {valuation: 4600e6, debt: 380e6, supplier: 'Nike', pattern: 'solid', sponsors: {master: 'qatar'}},
-  'ger-MUN': {valuation: 4900e6, debt: 290e6, supplier: 'Adidas', pattern: 'solid', sponsors: {master: 'telekom', manga: 'allianz'}}
+  'bra-FLA': {valuation: 1850e6, debt: 350e6, supplier: 'Adidas', sponsors: {omoplata: 'brb', costas_sup: 'hapvida', costas_inf: 'mercadolivre'}},
+  'bra-PAL': {valuation: 1750e6, debt: 480e6, supplier: 'Puma', sponsors: {omoplata: 'cimed', manga: 'sil', costas_sup: 'leapmotor'}},
+  'bra-COR': {valuation: 1550e6, debt: 2400e6, supplier: 'Nike', sponsors: {manga: 'bmg', barra_frente: 'appgas', costas_sup: 'ezze'}},
+  'bra-SAO': {valuation: 1450e6, debt: 970e6, supplier: 'New Balance', sponsors: {omoplata: 'elgin', costas_inf: 'ademicon'}},
+  'bra-CAM': {valuation: 1250e6, debt: 1400e6, supplier: 'Adidas', sponsors: {omoplata: 'gerdau', manga: 'bh', costas_sup: 'mrv'}},
+  'bra-CRU': {valuation: 1150e6, debt: 700e6, supplier: 'Adidas', sponsors: {omoplata: 'cimed', manga: 'gerdau', costas_sup: 'bh'}},
+  'bra-GRE': {valuation: 1050e6, debt: 560e6, supplier: 'Umbro', sponsors: {costas_sup: 'banrisul', omoplata: 'unimed'}},
+  'bra-INT': {valuation: 1020e6, debt: 850e6, supplier: 'Adidas', sponsors: {costas_sup: 'banrisul', omoplata: 'unimed'}},
+  'bra-BOT': {valuation: 1100e6, debt: 900e6, supplier: 'Reebok', sponsors: {}},
+  'bra-FLU': {valuation: 960e6, debt: 750e6, supplier: 'Umbro', sponsors: {}},
+  'bra-SAN': {valuation: 920e6, debt: 640e6, supplier: 'Umbro', sponsors: {}},
+  'bra-VAS': {valuation: 880e6, debt: 780e6, supplier: 'Kappa', sponsors: {}},
+  'bra-BAH': {valuation: 860e6, debt: 280e6, supplier: 'Puma', sponsors: {omoplata: 'neoenergia'}},
+  'bra-CAP': {valuation: 780e6, debt: 180e6, supplier: 'Umbro', sponsors: {}},
+  'bra-BRA': {valuation: 720e6, debt: 120e6, supplier: 'Puma', sponsors: {master: 'redbull'}},
+  'brb-FOR': {valuation: 620e6, debt: 95e6, supplier: 'Volt', sponsors: {}},
+  'bra-VIT': {valuation: 420e6, debt: 240e6, supplier: 'Volt', sponsors: {}},
+  'bra-CFC': {valuation: 460e6, debt: 210e6, supplier: 'Diadora', sponsors: {}},
+  'brb-NOV': {valuation: 260e6, debt: 45e6, supplier: 'Physicus', sponsors: {}},
+  'brb-JUV': {valuation: 280e6, debt: 65e6, supplier: '19Treze', sponsors: {costas_sup: 'banrisul'}},
+  'brb-VIL': {valuation: 240e6, debt: 85e6, supplier: 'Volt', sponsors: {}},
+  'esp-RMA': {valuation: 6200e6, debt: 1100e6, supplier: 'Adidas', sponsors: {master: 'emirates', manga: 'hp'}},
+  'esp-BAR': {valuation: 5400e6, debt: 2100e6, supplier: 'Nike', sponsors: {master: 'spotify'}},
+  'eng-MCI': {valuation: 5200e6, debt: 450e6, supplier: 'Puma', sponsors: {master: 'etihad'}},
+  'eng-ARS': {valuation: 4400e6, debt: 520e6, supplier: 'Adidas', sponsors: {master: 'emirates'}},
+  'eng-LIV': {valuation: 4800e6, debt: 480e6, supplier: 'Nike', sponsors: {master: 'stanchart'}},
+  'fra-PSG': {valuation: 4600e6, debt: 380e6, supplier: 'Nike', sponsors: {master: 'qatar'}},
+  'ger-MUN': {valuation: 4900e6, debt: 290e6, supplier: 'Adidas', sponsors: {master: 'telekom', manga: 'allianz'}}
 };
 
 const KIT_SUPPLIERS_LIST = ['Adidas', 'Nike', 'Puma', 'Umbro', 'New Balance', 'Kappa', 'Volt', 'Mizuno', 'Diadora', 'Macron', 'Castore', 'Kelme'];
 
 function clubCommercialBase(clubId) {
   const club = byClub[clubId];
-  if (!club) return {valuation: 100e6, debt: 20e6, supplier: 'Kappa', pattern: 'solid', sponsors: {}};
+  if (!club) return {valuation: 100e6, debt: 20e6, supplier: 'Kappa', sponsors: {}};
   const curated = CURATED_COMMERCIAL[clubId];
   const isBrazil = (clubhouse.geography[club.leagueId] ?? '') === 'BRA';
   const h = boardHash(clubId + ':comm');
@@ -105,14 +109,10 @@ function clubCommercialBase(clubId) {
   const valuation = curated?.valuation ?? Math.round((Math.max(50, rep) - 42) ** 2.35 * (isBrazil ? 1.55e5 : 2.9e5) / 1e6) * 1e6;
   const debt = curated?.debt ?? Math.round(valuation * (0.14 + (h % 32) / 100) / 1e6) * 1e6;
   const supplier = curated?.supplier ?? KIT_SUPPLIERS_LIST[h % KIT_SUPPLIERS_LIST.length];
-  const patterns = ['solid', 'vertical', 'horizontal', 'sash', 'tricolor'];
-  const pattern = curated?.pattern ?? patterns[(h >>> 4) % patterns.length];
 
   const brandPool = REAL_BRANDS.filter(b => isBrazil ? (b.region === 'BRA' || b.region === 'ALL') : (b.region === 'INT' || b.region === 'ALL'));
-  const rawSponsors = curated?.sponsors ?? {
-    master: brandPool[h % brandPool.length].id,
-    omoplata: brandPool[(h + 5) % brandPool.length].id
-  };
+  // Clubes brasileiros sem curadoria também começam sem máster se a liga for A/B (vaga aberta pós-proibição de bets)
+  const rawSponsors = curated?.sponsors ?? (isBrazil ? {} : {master: brandPool[h % brandPool.length].id});
 
   const sponsors = {};
   for (const [slotId, brandId] of Object.entries(rawSponsors)) {
@@ -127,12 +127,28 @@ function clubCommercialBase(clubId) {
       untilYear: firstSeasonYear + 1 + (h % 2)
     };
   }
-  return {valuation: Math.max(25e6, valuation), debt, supplier, pattern, sponsors, isBrazil};
+  return {valuation: Math.max(25e6, valuation), debt, supplier, sponsors, isBrazil};
 }
 
 function sponsorMonthlyValue(club, slot, brand) {
-  const base = Math.round((club.reputation ** 2) * 260 * slot.weight * (brand.tier / 86) / 1000) * 1000;
-  return Math.max(25000, base);
+  const rep = club?.reputation ?? 65;
+  const isBrazil = (clubhouse.geography[club?.leagueId] ?? '') === 'BRA';
+  let masterMonthly;
+  if (!isBrazil && rep >= 88) {
+    masterMonthly = 18e6 + (rep - 88) * 3.2e6; // Gigantes europeus: R$ 18 mi a R$ 38 mi/mês
+  } else if (rep >= 80) {
+    masterMonthly = 5.5e6 + (rep - 80) * 650e3; // Grandes do Brasil: R$ 5,5 mi a R$ 9,4 mi/mês
+  } else if (rep >= 72) {
+    masterMonthly = 2.4e6 + (rep - 72) * 380e3; // Médios Série A: R$ 2,4 mi a R$ 5,1 mi/mês
+  } else if (rep >= 64) {
+    masterMonthly = 550e3 + (rep - 64) * 200e3; // Série B: R$ 550 mil a R$ 1,95 mi/mês
+  } else if (rep >= 58) {
+    masterMonthly = 160e3 + (rep - 58) * 55e3;  // Série C: R$ 160 mil a R$ 440 mil/mês
+  } else {
+    masterMonthly = 50e3 + Math.max(0, rep - 50) * 14e3; // Série D: R$ 50 mil a R$ 150 mil/mês
+  }
+  const tierFactor = 0.8 + ((brand?.tier ?? 85) - 75) * 0.014;
+  return Math.max(20000, Math.round(masterMonthly * slot.weight * tierFactor / 10000) * 10000);
 }
 
 function availableSponsorOffers(state, slotId) {
@@ -160,84 +176,223 @@ const INVESTOR_OFFERS = [
   {id: 'youth-fund', name: 'Fundo de Formação de Base', equity: 0, factor: 0.06, debtAdd: 0.065, desc: 'Adiantamento de receitas futuras de formação com juros reduzidos.'}
 ];
 
-function clubKitSvg(club, supplier, sponsors = {}, side = 'front') {
-  const p = club?.primary || '#1c4d5e';
-  const s = club?.secondary || '#f3d28d';
-  const comm = CURATED_COMMERCIAL[club?.id];
-  const pattern = comm?.pattern ?? ['solid', 'vertical', 'horizontal', 'sash', 'tricolor'][boardHash(club?.id || 'x') % 5];
+const wmLogo = (file, width = 220) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${width}`;
 
-  let patternMarkup = '';
-  if (pattern === 'vertical') {
-    patternMarkup = `<g clip-path="url(#shirtClip)" fill="${s}" fill-opacity="0.82">
-      <rect x="78" y="20" width="16" height="210"/><rect x="112" y="20" width="16" height="210"/>
-      <rect x="146" y="20" width="16" height="210"/>
+const SUPPLIER_LOGOS = {
+  'Adidas': wmLogo('Adidas_Logo.svg', 120),
+  'Nike': wmLogo('Logo_NIKE.svg', 120),
+  'Puma': wmLogo('Puma_complete_logo.svg', 120),
+  'New Balance': wmLogo('New_Balance_logo.svg', 120),
+  'Umbro': wmLogo('Umbro_logo_(current).svg', 120),
+  'Kappa': wmLogo('Kappa_logo.svg', 120),
+  'Reebok': wmLogo('Reebok_2019_logo.svg', 120),
+  'Mizuno': wmLogo('Mizuno_logo.svg', 120),
+  'Diadora': wmLogo('Diadora_logo.svg', 120)
+};
+
+const BRAND_LOGOS = {
+  brb: wmLogo('Logo_BRB.svg', 180),
+  mercadolivre: wmLogo('MercadoLibre.svg', 180),
+  nubank: wmLogo('Nubank_logo_2021.svg', 180),
+  itau: wmLogo('Itaú_Unibanco_logo_2023.svg', 180),
+  inter: wmLogo('Banco_Inter_logo.svg', 180),
+  petrobras: wmLogo('Petrobras_horizontal_logo.svg', 180),
+  vale: wmLogo('Vale_logo.svg', 180),
+  gerdau: wmLogo('Gerdau_logo.svg', 180),
+  mrv: wmLogo('MRV_Engenharia_logo.svg', 180),
+  vivo: wmLogo('Vivo_logo_2012.svg', 160),
+  claro: wmLogo('Claro.svg', 160),
+  tim: wmLogo('TIM_logo_(2016-present).svg', 160),
+  byd: wmLogo('BYD_Auto_2022_logo.svg', 180),
+  hyundai: wmLogo('Hyundai_Motor_Company_logo.svg', 180),
+  jeep: wmLogo('Jeep_logo.svg', 160),
+  brahma: wmLogo('Brahma_logo.svg', 160),
+  sadia: wmLogo('Sadia_logo.svg', 160),
+  magalu: wmLogo('Magalu_-_novo_logo.png', 180),
+  banrisul: wmLogo('Banrisul_logo.svg', 180),
+  sicredi: wmLogo('Sicredi_logo.svg', 180),
+  unimed: wmLogo('Unimed_logo.svg', 180),
+  btg: wmLogo('BTG_Pactual_logo.svg', 180),
+  emirates: wmLogo('Emirates_logo.svg', 180),
+  qatar: wmLogo('Qatar_Airways_Logo.svg', 180),
+  etihad: wmLogo('Etihad-airways-logo.svg', 180),
+  spotify: wmLogo('Spotify_logo_with_text.svg', 180),
+  allianz: wmLogo('Allianz.svg', 180),
+  telekom: wmLogo('Deutsche_Telekom_2022.svg', 180),
+  redbull: wmLogo('Red_Bull.svg', 180),
+  hp: wmLogo('HP_logo_2012.svg', 120),
+  bmg: wmLogo('Banco_BMG_logo.svg', 160)
+};
+
+const KIT_DESIGNS = {
+  'bra-SAO': {base: '#f6f7f9', s1: '#d91927', s2: '#141414', collar: '#d91927', cuffs: '#141414', pattern: 'spfc', light: true},
+  'bra-FLA': {base: '#c8102e', s1: '#141414', collar: '#141414', cuffs: '#141414', pattern: 'hoops', light: false},
+  'bra-PAL': {base: '#006437', s1: '#ffffff', collar: '#ffffff', cuffs: '#ffffff', pattern: 'solid', light: false},
+  'bra-COR': {base: '#f6f7f9', s1: '#141414', collar: '#141414', cuffs: '#141414', pattern: 'solid', light: true},
+  'bra-SAN': {base: '#f6f7f9', s1: '#141414', collar: '#141414', cuffs: '#d4af37', pattern: 'solid', light: true},
+  'bra-VAS': {base: '#f6f7f9', s1: '#141414', collar: '#141414', cuffs: '#141414', pattern: 'sash', light: true},
+  'bra-BOT': {base: '#f6f7f9', s1: '#141414', collar: '#141414', cuffs: '#141414', pattern: 'vertical', light: true},
+  'bra-CAM': {base: '#f6f7f9', s1: '#141414', collar: '#141414', cuffs: '#141414', pattern: 'vertical', light: true},
+  'bra-CRU': {base: '#003da5', s1: '#ffffff', collar: '#ffffff', cuffs: '#ffffff', pattern: 'solid', light: false},
+  'bra-GRE': {base: '#0d80bf', s1: '#141414', s2: '#ffffff', collar: '#141414', cuffs: '#141414', pattern: 'tricolor_v', light: false},
+  'bra-INT': {base: '#d5001c', s1: '#ffffff', collar: '#ffffff', cuffs: '#ffffff', pattern: 'solid', light: false},
+  'bra-FLU': {base: '#7a162b', s1: '#006847', s2: '#ffffff', collar: '#ffffff', cuffs: '#006847', pattern: 'tricolor_v', light: false},
+  'bra-BAH': {base: '#f6f7f9', s1: '#0055a5', s2: '#d71920', collar: '#0055a5', cuffs: '#d71920', pattern: 'spfc', light: true},
+  'brb-FOR': {base: '#004b93', s1: '#d71920', s2: '#ffffff', collar: '#ffffff', cuffs: '#d71920', pattern: 'hoops_tri', light: false},
+  'bra-CAP': {base: '#c8102e', s1: '#141414', collar: '#141414', cuffs: '#141414', pattern: 'sash', light: false},
+  'bra-BRA': {base: '#f6f7f9', s1: '#cc1e4a', collar: '#cc1e4a', cuffs: '#cc1e4a', pattern: 'solid', light: true},
+  'bra-VIT': {base: '#c8102e', s1: '#141414', collar: '#141414', cuffs: '#141414', pattern: 'hoops', light: false},
+  'bra-CFC': {base: '#f6f7f9', s1: '#006837', collar: '#006837', cuffs: '#006837', pattern: 'hoops_two', light: true},
+  'brb-NOV': {base: '#f2c94c', s1: '#141414', collar: '#141414', cuffs: '#141414', pattern: 'hoops', light: true},
+  'brb-JUV': {base: '#f6f7f9', s1: '#007a3d', collar: '#007a3d', cuffs: '#007a3d', pattern: 'vertical', light: true},
+  'brb-VIL': {base: '#c8102e', s1: '#ffffff', collar: '#ffffff', cuffs: '#ffffff', pattern: 'solid', light: false},
+  'esp-RMA': {base: '#f6f7f9', s1: '#d4af37', collar: '#d4af37', cuffs: '#141414', pattern: 'solid', light: true},
+  'esp-BAR': {base: '#004d98', s1: '#a50044', collar: '#edbb00', cuffs: '#a50044', pattern: 'vertical', light: false},
+  'eng-MCI': {base: '#6cabdd', s1: '#ffffff', collar: '#ffffff', cuffs: '#ffffff', pattern: 'solid', light: true},
+  'eng-ARS': {base: '#ef0107', s1: '#ffffff', collar: '#ffffff', cuffs: '#ffffff', pattern: 'sleeves', light: false},
+  'eng-LIV': {base: '#c8102e', s1: '#ffffff', collar: '#ffffff', cuffs: '#ffffff', pattern: 'solid', light: false},
+  'fra-PSG': {base: '#004170', s1: '#da291c', s2: '#ffffff', collar: '#da291c', cuffs: '#da291c', pattern: 'hechter', light: false},
+  'ger-MUN': {base: '#dc052d', s1: '#ffffff', collar: '#ffffff', cuffs: '#ffffff', pattern: 'solid', light: false}
+};
+
+function isLightHex(hex) {
+  const clean = String(hex || '#111111').replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 175;
+}
+
+function kitDesignFor(club) {
+  if (KIT_DESIGNS[club?.id]) return KIT_DESIGNS[club.id];
+  const base = club?.primary || '#1c4d5e';
+  const s1 = club?.secondary || '#ffffff';
+  const h = boardHash(club?.id || 'kit');
+  const patterns = ['solid', 'vertical', 'hoops', 'sash'];
+  return {base, s1, s2: '#ffffff', collar: s1, cuffs: s1, pattern: patterns[h % patterns.length], light: isLightHex(base)};
+}
+
+function sponsorMarkHtml(deal, slotId, isLightShirt) {
+  if (!deal) return `<span class="kit-slot-empty" title="Espaço livre">+ ${slotId === 'master' ? 'MÁSTER' : 'LIVRE'}</span>`;
+  const logoUrl = BRAND_LOGOS[deal.brandId];
+  const textTone = isLightShirt ? 'on-light' : 'on-dark';
+  if (logoUrl) {
+    return `<img class="kit-brand-logo ${textTone}" src="${escapeHtml(logoUrl)}" alt="${escapeHtml(deal.brandName)}" title="${escapeHtml(deal.brandName)}" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'kit-brand-word ${textTone}',textContent:'${escapeHtml(deal.brandName)}'}))">`;
+  }
+  return `<span class="kit-brand-word ${textTone}">${escapeHtml(deal.brandName)}</span>`;
+}
+
+function clubKitSvg(club, supplier, sponsors = {}, side = 'front') {
+  const d = kitDesignFor(club);
+  const clipId = `kit-clip-${(club?.id || 'x').replace(/[^a-z0-9]/gi, '')}-${side}`;
+  const crestUrl = clubhouse.crests?.[club?.id];
+  const supLogo = SUPPLIER_LOGOS[supplier];
+  const toneClass = d.light ? 'on-light' : 'on-dark';
+  const numColor = d.light ? '#161b22' : '#ffffff';
+  const numStroke = d.light ? '#ffffff' : '#0a151e';
+
+  let patternSvg = '';
+  if (d.pattern === 'spfc') {
+    // Camisa oficial do São Paulo / Bahia: branca com duas faixas horizontais no peito
+    patternSvg = `<g clip-path="url(#${clipId})">
+      <rect x="40" y="95" width="180" height="19" fill="${d.s1}"/>
+      <rect x="40" y="114" width="180" height="6" fill="${d.base}"/>
+      <rect x="40" y="120" width="180" height="19" fill="${d.s2 || '#141414'}"/>
     </g>`;
-  } else if (pattern === 'horizontal') {
-    patternMarkup = `<g clip-path="url(#shirtClip)" fill="${s}" fill-opacity="0.82">
-      <rect x="30" y="64" width="180" height="22"/><rect x="30" y="114" width="180" height="22"/>
-      <rect x="30" y="164" width="180" height="22"/>
+  } else if (d.pattern === 'hoops') {
+    patternSvg = `<g clip-path="url(#${clipId})" fill="${d.s1}">
+      <rect x="10" y="42" width="240" height="22"/><rect x="10" y="88" width="240" height="22"/>
+      <rect x="10" y="134" width="240" height="22"/><rect x="10" y="180" width="240" height="22"/>
     </g>`;
-  } else if (pattern === 'tricolor') {
-    patternMarkup = `<g clip-path="url(#shirtClip)">
-      <rect x="30" y="92" width="180" height="26" fill="#ffffff"/>
-      <rect x="30" y="100" width="180" height="10" fill="${s}"/>
+  } else if (d.pattern === 'hoops_tri') {
+    patternSvg = `<g clip-path="url(#${clipId})">
+      <rect x="10" y="54" width="240" height="24" fill="${d.s1}"/><rect x="10" y="78" width="240" height="5" fill="${d.s2}"/>
+      <rect x="10" y="116" width="240" height="24" fill="${d.s1}"/><rect x="10" y="140" width="240" height="5" fill="${d.s2}"/>
+      <rect x="10" y="178" width="240" height="24" fill="${d.s1}"/>
     </g>`;
-  } else if (pattern === 'sash') {
-    patternMarkup = `<g clip-path="url(#shirtClip)">
-      <polygon points="56,28 84,28 188,214 160,214" fill="${s}" fill-opacity="0.86"/>
+  } else if (d.pattern === 'hoops_two') {
+    patternSvg = `<g clip-path="url(#${clipId})" fill="${d.s1}">
+      <rect x="40" y="96" width="180" height="15"/><rect x="40" y="124" width="180" height="15"/>
+    </g>`;
+  } else if (d.pattern === 'vertical') {
+    patternSvg = `<g clip-path="url(#${clipId})" fill="${d.s1}">
+      <rect x="74" y="18" width="18" height="220"/><rect x="110" y="18" width="18" height="220"/>
+      <rect x="146" y="18" width="18" height="220"/><rect x="182" y="18" width="18" height="220"/>
+    </g>`;
+  } else if (d.pattern === 'tricolor_v') {
+    patternSvg = `<g clip-path="url(#${clipId})">
+      <rect x="76" y="18" width="18" height="220" fill="${d.s1}"/><rect x="94" y="18" width="5" height="220" fill="${d.s2}"/>
+      <rect x="122" y="18" width="18" height="220" fill="${d.s1}"/><rect x="140" y="18" width="5" height="220" fill="${d.s2}"/>
+      <rect x="168" y="18" width="18" height="220" fill="${d.s1}"/>
+    </g>`;
+  } else if (d.pattern === 'sash') {
+    patternSvg = `<g clip-path="url(#${clipId})">
+      <polygon points="62,22 92,22 204,232 172,232" fill="${d.s1}"/>
+    </g>`;
+  } else if (d.pattern === 'hechter') {
+    patternSvg = `<g clip-path="url(#${clipId})">
+      <rect x="109" y="18" width="42" height="220" fill="${d.s2}"/>
+      <rect x="114" y="18" width="32" height="220" fill="${d.s1}"/>
+    </g>`;
+  } else if (d.pattern === 'sleeves') {
+    patternSvg = `<g clip-path="url(#${clipId})" fill="${d.s1}">
+      <rect x="10" y="20" width="58" height="110"/><rect x="192" y="20" width="58" height="110"/>
     </g>`;
   }
 
-  const tag = (slotId, x, y, w, h, fontSize = 9) => {
-    const deal = sponsors[slotId];
-    if (!deal) {
-      return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="3" fill="#09151e" fill-opacity="0.28" stroke="#ffffff" stroke-opacity="0.32" stroke-dasharray="3 2"/>
-        <text x="${x}" y="${y + 3}" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="7" fill="#ffffff" fill-opacity="0.65">LIVRE</text>`;
-    }
-    const brand = BRAND_BY_ID[deal.brandId];
-    const bg = brand?.color || '#102431';
-    const fg = brand?.textColor || '#ffffff';
-    const label = deal.brandName.length > 13 ? deal.brandName.slice(0, 12) + '…' : deal.brandName;
-    return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="4" fill="${bg}" stroke="#ffffff" stroke-opacity="0.5" stroke-width="0.9"/>
-      <text x="${x}" y="${y + fontSize * 0.35}" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="${fontSize}" font-weight="800" fill="${fg}">${label.replace(/[<>&]/g, '')}</text>`;
-  };
+  const shirtPath = 'M86 24 C102 18 112 28 130 28 C148 28 158 18 174 24 L208 38 L244 74 L222 118 L194 102 L192 224 C192 230 186 234 178 234 L82 234 C74 234 68 230 68 224 L66 102 L38 118 L16 74 L52 38 Z';
 
-  const frontZones = `
-    <!-- Fornecedora -->
-    <text x="90" y="76" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="8" font-weight="900" fill="#ffffff" stroke="#09151e" stroke-width="2" paint-order="stroke">${String(supplier || 'KIT').toUpperCase().slice(0, 9)}</text>
-    <!-- Escudo -->
-    <circle cx="150" cy="74" r="11" fill="#0b1b26" stroke="${s}" stroke-width="2"/>
-    <text x="150" y="77.5" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="7.5" font-weight="900" fill="#ffffff">${(club?.code || 'FC').slice(0, 3)}</text>
-    <!-- Omoplata -->
-    ${tag('omoplata', 87, 49, 44, 13, 6.8)}
-    ${tag('omoplata', 153, 49, 44, 13, 6.8)}
-    <!-- Mangas -->
-    ${tag('manga', 39, 90, 36, 14, 6.4)}
-    ${tag('manga', 201, 90, 36, 14, 6.4)}
-    <!-- Master -->
-    ${tag('master', 120, 122, 102, 26, 10.5)}
-    <!-- Barra Frontal -->
-    ${tag('barra_frente', 120, 188, 90, 17, 7.6)}
-  `;
-
-  const backZones = `
-    <!-- Costas Superior -->
-    ${tag('costas_sup', 120, 62, 86, 18, 8)}
-    <!-- Número -->
-    <text x="120" y="142" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="56" font-weight="900" fill="#ffffff" stroke="#09151e" stroke-width="3.5" paint-order="stroke">10</text>
-    <!-- Barra Traseira -->
-    ${tag('costas_inf', 120, 188, 90, 18, 7.8)}
-  `;
-
-  return `<svg class="kit-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 225" role="img" aria-label="Camisa ${side === 'front' ? 'frente' : 'costas'} de ${escapeHtml(club?.name || '')}">
+  const svgBase = `<svg class="kit-base-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 248" aria-hidden="true">
     <defs>
-      <clipPath id="shirtClip">
-        <path d="M78 24 L98 20 Q120 34 142 20 L162 24 L214 54 L202 106 L176 96 L176 210 L64 210 L64 96 L38 106 L26 54 Z"/>
-      </clipPath>
+      <clipPath id="${clipId}"><path d="${shirtPath}"/></clipPath>
+      <linearGradient id="${clipId}-shade" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#000000" stop-opacity="0.2"/>
+        <stop offset="16%" stop-color="#ffffff" stop-opacity="0.06"/>
+        <stop offset="50%" stop-color="#ffffff" stop-opacity="0.02"/>
+        <stop offset="84%" stop-color="#000000" stop-opacity="0.04"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+      </linearGradient>
     </defs>
-    <path d="M78 24 L98 20 Q120 34 142 20 L162 24 L214 54 L202 106 L176 96 L176 210 L64 210 L64 96 L38 106 L26 54 Z" fill="${p}" stroke="#d0e3e9" stroke-opacity="0.4" stroke-width="2"/>
-    ${patternMarkup}
-    <path d="M96 21 Q120 38 144 21" fill="none" stroke="${s}" stroke-width="5" stroke-linecap="round"/>
-    ${side === 'front' ? frontZones : backZones}
+    <path d="${shirtPath}" fill="${d.base}"/>
+    ${patternSvg}
+    <!-- Punhos das mangas -->
+    <g clip-path="url(#${clipId})">
+      <polygon points="14,72 41,120 47,116 21,67" fill="${d.cuffs}"/>
+      <polygon points="246,72 219,120 213,116 239,67" fill="${d.cuffs}"/>
+    </g>
+    <!-- Sombreamento 3D do tecido -->
+    <path d="${shirtPath}" fill="url(#${clipId}-shade)" stroke="#000000" stroke-opacity="0.28" stroke-width="1.5"/>
+    <!-- Gola realista -->
+    <path d="M98 22 Q130 46 162 22 L156 18 Q130 37 104 18 Z" fill="${d.collar}"/>
+    <path d="M104 20 Q130 35 156 20" fill="none" stroke="#000000" stroke-opacity="0.25" stroke-width="1.2"/>
+    ${side === 'back' ? `<text x="130" y="156" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="60" font-weight="900" fill="${numColor}" stroke="${numStroke}" stroke-width="2.5" paint-order="stroke">10</text>` : ''}
   </svg>`;
+
+  if (side === 'front') {
+    const isSpfc = d.pattern === 'spfc';
+    const crestMarkup = crestUrl
+      ? `<img class="kit-real-crest" src="${escapeHtml(crestUrl)}" alt="${escapeHtml(club?.name || '')}" referrerpolicy="no-referrer">`
+      : `<span class="kit-crest-fallback">${escapeHtml(club?.code || '')}</span>`;
+    const supplierMarkup = supLogo
+      ? `<img class="kit-supplier-logo ${toneClass}" src="${escapeHtml(supLogo)}" alt="${escapeHtml(supplier || '')}" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'kit-supplier-word ${toneClass}',textContent:'${escapeHtml(supplier || '')}'}))">`
+      : `<span class="kit-supplier-word ${toneClass}">${escapeHtml(supplier || '')}</span>`;
+    return `<div class="kit-stage">
+      ${svgBase}
+      <div class="kit-zone kit-omo-l">${sponsorMarkHtml(sponsors.omoplata, 'omoplata', d.light)}</div>
+      <div class="kit-zone kit-omo-r">${sponsorMarkHtml(sponsors.omoplata, 'omoplata', d.light)}</div>
+      <div class="kit-zone kit-supplier">${supplierMarkup}</div>
+      <div class="kit-zone ${isSpfc ? 'kit-crest-center' : 'kit-crest'}">${crestMarkup}</div>
+      <div class="kit-zone kit-sleeve-l">${sponsorMarkHtml(sponsors.manga, 'manga', d.light)}</div>
+      <div class="kit-zone kit-sleeve-r">${sponsorMarkHtml(sponsors.manga, 'manga', d.light)}</div>
+      <div class="kit-zone ${isSpfc ? 'kit-master-low' : 'kit-master'}">${sponsorMarkHtml(sponsors.master, 'master', d.light)}</div>
+      <div class="kit-zone kit-hem-front">${sponsorMarkHtml(sponsors.barra_frente, 'barra_frente', d.light)}</div>
+    </div>`;
+  }
+
+  return `<div class="kit-stage">
+    ${svgBase}
+    <div class="kit-zone kit-back-top">${sponsorMarkHtml(sponsors.costas_sup, 'costas_sup', d.light)}</div>
+    <div class="kit-zone kit-back-bottom">${sponsorMarkHtml(sponsors.costas_inf, 'costas_inf', d.light)}</div>
+  </div>`;
 }

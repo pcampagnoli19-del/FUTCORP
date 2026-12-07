@@ -355,12 +355,16 @@ function staffDetails(person) {
     person.profile ? externalLink(person.profile, 'Perfil de referência') : '',
     person.source && person.source !== person.profile ? externalLink(person.source, 'Fonte do clube') : ''
   ].filter(Boolean).join(' · ');
-  const canRecruit = state && canManage(state) && person.clubId !== state.clubId;
+  const isOwnMember = state && activeClubBoard(state).some(m => m.id === person.id);
+  const canRecruit = state && canManage(state) && !isOwnMember;
+  const canDismiss = state && canManage(state) && isOwnMember && !(state.mode === 'president' && person.category === 'president');
+  const ent = isHeadCoachRole(person.role) && typeof COACH_ENTOURAGE !== 'undefined' ? (COACH_ENTOURAGE[boardNorm(person.name)] ?? []) : [];
   showDialog(escapeHtml(person.name), `<div class="profile-hero">
     <div class="profile-identity">${staffPortraitMarkup(person, 'profile-staff-photo')}
       <div><span class="kicker">${escapeHtml(person.role)}</span><h3>${escapeHtml(person.name)}</h3>${subtitle}</div></div>
     <div class="profile-grade"><strong>${person.overall}</strong><small>GER</small></div></div>
     ${person.note ? `<p class="staff-note">${escapeHtml(person.note)}</p>` : ''}
+    ${ent.length ? `<p class="staff-note"><strong>Comissão técnica fixa:</strong> ${ent.map(e => `${escapeHtml(e.name)} (${escapeHtml(e.role)})`).join(' · ')}</p>` : ''}
     <div class="metrics profile-metrics">
       ${metric('Atributo único', person.overall + ' GER', 'Nível de gestão')}
       ${metric('Salário estimado', shortMoney(person.wage), 'Por mês')}
@@ -370,21 +374,25 @@ function staffDetails(person) {
     ${traits.length ? `<ul class="clean-list trait-detail-list">${traits.map(trait => `<li>
       <div class="trait-detail-head">${traitChip(trait.id)} <small class="muted">${escapeHtml(trait.effect)}</small></div>
       <p class="muted">${escapeHtml(trait.summary)}</p></li>`).join('')}</ul>` : '<p class="muted">Sem características marcantes registradas.</p>'}
-    ${canRecruit ? `<div class="executive-actions"><button class="primary" data-action="staff-negotiate" data-id="${escapeHtml(person.id)}">${club ? 'Propor contratação (com multa)' : 'Fazer proposta (livre no mercado)'}</button></div>` : ''}
+    <div class="executive-actions">
+      ${canRecruit ? `<button class="primary" data-action="staff-negotiate" data-id="${escapeHtml(person.id)}">${club ? 'Propor contratação (com multa)' : 'Fazer proposta (livre no mercado)'}</button>` : ''}
+      ${canDismiss ? `<button class="secondary danger-btn" data-action="staff-dismiss" data-id="${escapeHtml(person.id)}">Demitir profissional</button>` : ''}
+    </div>
     ${links ? `<p class="muted staff-links">${links}</p>` : ''}`, 'profile-dialog athlete-dialog');
 }
 function staffPage() {
   const club = byClub[state.clubId];
   const data = clubhouse.clubs[club.id] ?? {};
-  const baseMembers = buildClubBoard(club.id);
-  const hired = state.hiredBoard ?? [];
-  const members = [...hired, ...baseMembers.filter(m => !hired.some(h => h.id === m.id))];
-  const summary = clubBoardSummary(club.id, [...Object.values(state.executives ?? {}), ...hired]);
+  const members = activeClubBoard(state);
+  const avgOverall = Math.round(members.reduce((sum, m) => sum + m.overall, 0) / Math.max(1, members.length));
+  const traitCounts = {};
+  for (const m of members) for (const t of m.traits ?? []) traitCounts[t] = (traitCounts[t] || 0) + 1;
+  const activeTraits = Object.keys(traitCounts).sort((a, b) => traitCounts[b] - traitCounts[a]);
   return `<div class="section-intro"><span class="kicker"><i></i> ORGANOGRAMA E DIREÇÃO</span><h1>Bastidores</h1>
-    ${data.source ? `<p class="muted">${externalLink(data.source,'Ficha pública do clube')}${data.revision ? ' · revisão de ' + data.revision.split('-').reverse().join('/') : ''}</p>` : '<p class="muted">Diretoria, comissão e liderança técnica com atributo único (GER) e características marcantes.</p>'}</div>
+    ${data.source ? `<p class="muted">${externalLink(data.source,'Ficha pública do clube')}${data.revision ? ' · revisão de ' + data.revision.split('-').reverse().join('/') : ''}</p>` : '<p class="muted">Clique em qualquer membro para ver detalhes ou demitir.</p>'}</div>
     <div class="metrics board-summary">
-      ${metric('Força da direção', summary.avgOverall + ' GER', summary.members.length + ' profissionais no organograma')}
-      ${metric('Características ativas', String(summary.activeTraits.length), summary.activeTraits.length ? summary.activeTraits.slice(0, 4).map(id => BOARD_TRAITS[id]?.label).join(' · ') : 'Nenhuma')}
+      ${metric('Força da direção', avgOverall + ' GER', members.length + ' profissionais no organograma')}
+      ${metric('Características ativas', String(activeTraits.length), activeTraits.length ? activeTraits.slice(0, 4).map(id => BOARD_TRAITS[id]?.label).join(' · ') : 'Nenhuma')}
       ${metric('Diretoria mundial', shortNumber(clubs.length) + ' clubes', 'Negocie com dirigentes empregados ou livres')}
     </div>
     <section class="staff-grid">${members.map(person => `<button type="button" class="panel staff-card staff-card-button" data-action="staff-member" data-id="${escapeHtml(person.id)}">

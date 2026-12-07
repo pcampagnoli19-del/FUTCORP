@@ -128,7 +128,7 @@ const CURATED_CLUB_BOARD = {
     },
     {name: 'Dorival Júnior', role: 'Treinador', overall: 86, traits: ['vencedor', 'grupo', 'base']},
     {name: 'Muricy Ramalho', role: 'Coordenador Técnico', overall: 87, traits: ['vencedor', 'raiz', 'base']},
-    {name: 'Rafinha', role: 'Gerente de Futebol', overall: 82, traits: ['grupo', 'raiz', 'blindagem']},
+    {name: 'Rafinha', role: 'Gerente de Futebol', overall: 82, traits: ['grupo', 'raiz', 'blindagem'], wikiTitle: 'Rafinha (futebolista, 1985)'},
     {name: 'Rui Costa', role: 'Diretor Executivo de Futebol', overall: 83, traits: ['negociador', 'austeridade']},
     {name: 'Marcos Biasotto', role: 'Coordenador de Base', overall: 84, traits: ['base', 'olheiro']}
   ],
@@ -671,6 +671,7 @@ function buildClubBoard(clubId) {
       profile,
       source,
       note: entry.note || '',
+      wikiTitle: entry.wikiTitle || '',
       curated: sourceLabel === 'curated'
     };
     members.push(member);
@@ -770,6 +771,111 @@ function boardEffectsFor(state) {
   };
 }
 
+const COACH_ENTOURAGE = {
+  'dorival junior': [
+    {name: 'Lucas Silvestre', role: 'Auxiliar Técnico', overall: 79, traits: ['tatico', 'grupo'], note: 'Auxiliar fixo e filho de Dorival Júnior.'},
+    {name: 'Pedro Sotero', role: 'Auxiliar Técnico', overall: 77, traits: ['tatico']},
+    {name: 'Celso Resende', role: 'Preparador Físico', overall: 78, traits: ['grupo']}
+  ],
+  'tite': [
+    {name: 'Matheus Bachi', role: 'Auxiliar Técnico', overall: 80, traits: ['tatico', 'base'], note: 'Auxiliar fixo e filho de Tite.'},
+    {name: 'Cléber Xavier', role: 'Auxiliar Técnico', overall: 82, traits: ['tatico', 'grupo']},
+    {name: 'Fábio Mahseredjian', role: 'Preparador Físico', overall: 83, traits: ['grupo']}
+  ],
+  'abel ferreira': [
+    {name: 'João Martins', role: 'Auxiliar Técnico', overall: 84, traits: ['tatico', 'vencedor']},
+    {name: 'Vitor Castanheira', role: 'Auxiliar Técnico', overall: 82, traits: ['grupo', 'base']},
+    {name: 'Carlos Martinho', role: 'Auxiliar Técnico', overall: 80, traits: ['tatico']}
+  ],
+  'filipe luis': [
+    {name: 'Iván Palanco', role: 'Auxiliar Técnico', overall: 80, traits: ['tatico', 'base']},
+    {name: 'Márcio Torres', role: 'Auxiliar Técnico', overall: 77, traits: ['grupo']}
+  ],
+  'fernando diniz': [
+    {name: 'Eduardo Barros', role: 'Auxiliar Técnico', overall: 78, traits: ['tatico', 'base']},
+    {name: 'Wagner Bertelli', role: 'Preparador Físico', overall: 77, traits: ['grupo']}
+  ],
+  'renato portaluppi': [
+    {name: 'Alexandre Mendes', role: 'Auxiliar Técnico', overall: 78, traits: ['raiz', 'grupo']},
+    {name: 'Marcelo Salles', role: 'Auxiliar Técnico', overall: 76, traits: ['grupo']}
+  ],
+  'rogerio ceni': [
+    {name: 'Charles Hembert', role: 'Auxiliar Técnico', overall: 79, traits: ['tatico', 'scouting']},
+    {name: 'Leandro Macagnan', role: 'Auxiliar Técnico', overall: 76, traits: ['grupo']}
+  ],
+  'ramon diaz': [
+    {name: 'Emiliano Díaz', role: 'Auxiliar Técnico', overall: 80, traits: ['raiz', 'grupo'], note: 'Auxiliar fixo e filho de Ramón Díaz.'}
+  ],
+  'marcelo gallardo': [
+    {name: 'Matías Biscay', role: 'Auxiliar Técnico', overall: 83, traits: ['vencedor', 'tatico']},
+    {name: 'Hernán Buján', role: 'Auxiliar Técnico', overall: 81, traits: ['grupo']}
+  ],
+  'pep guardiola': [
+    {name: 'Juanma Lillo', role: 'Auxiliar Técnico', overall: 86, traits: ['tatico']},
+    {name: 'Carlos Vicens', role: 'Auxiliar Técnico', overall: 83, traits: ['tatico', 'base']}
+  ]
+};
+
+function entourageForCoach(coach, clubId) {
+  const list = COACH_ENTOURAGE[boardNorm(coach?.name)];
+  if (!list) return [];
+  const club = clubId ? byClub[clubId] : null;
+  return list.map(item => {
+    const id = `entourage-${boardNorm(coach.name).replace(/\s+/g, '-')}-${boardNorm(item.name).replace(/\s+/g, '-')}`;
+    const member = {
+      id,
+      clubId,
+      name: item.name,
+      role: item.role,
+      category: 'staff',
+      overall: item.overall,
+      traits: item.traits,
+      wage: boardWageFor(item.overall, item.role),
+      image: null,
+      portrait: boardPortraitSvg(item.name, club || {primary: '#1c3e4c', secondary: '#f3d28d'}, item.role),
+      note: item.note || `Comissão técnica fixa de ${coach.name}.`,
+      tiedToCoachId: coach.id
+    };
+    boardById.set(id, member);
+    return member;
+  });
+}
+
+function isHeadCoachRole(role) {
+  const r = boardNorm(boardRoleLabel(role));
+  return r === 'treinador' || r === 'tecnico' || r === 'manager' || r === 'coach';
+}
+
+function activeClubBoard(state) {
+  const clubId = state.clubId;
+  const dismissed = new Set(state.dismissedBoard ?? []);
+  const hired = (state.hiredBoard ?? []).filter(m => !dismissed.has(m.id));
+  const base = buildClubBoard(clubId).filter(m => !dismissed.has(m.id) && !hired.some(h => h.id === m.id));
+
+  // Cargos únicos: se contratou novo Treinador / Diretor de Futebol / CEO / Coordenador de Base, substitui o da base
+  const hiredHasCoach = hired.some(m => isHeadCoachRole(m.role));
+  const hiredSingleRoles = new Set(hired.map(m => boardNorm(m.role)));
+  const filteredBase = base.filter(m => {
+    if (hiredHasCoach && isHeadCoachRole(m.role)) return false;
+    if (hiredSingleRoles.has(boardNorm(m.role)) && ['president', 'ceo', 'director', 'base', 'marketing'].includes(m.category)) return false;
+    return true;
+  });
+
+  const combined = [...hired, ...filteredBase];
+  // Adiciona comissão técnica fixa do treinador atualmente ativo no clube
+  const activeCoach = combined.find(m => isHeadCoachRole(m.role));
+  if (activeCoach) {
+    const ent = entourageForCoach(activeCoach, clubId);
+    for (const member of ent) {
+      if (!dismissed.has(member.id) && !combined.some(c => boardNorm(c.name) === boardNorm(member.name))) {
+        combined.push(member);
+      }
+    }
+  }
+  const order = {president: 1, ceo: 2, director: 3, base: 4, scout: 5, marketing: 6, coach: 7, staff: 8};
+  return combined.sort((a, b) => (order[a.category] ?? 9) - (order[b.category] ?? 9) || b.overall - a.overall);
+}
+
 function hydrateStaffPhotos(root = document) {
   if (typeof window === 'undefined' || typeof window.fetchWikiThumbnail !== 'function') return;
   const imgs = [...root.querySelectorAll('img.staff-photo[data-staff-id]')];
@@ -780,7 +886,8 @@ function hydrateStaffPhotos(root = document) {
     person._wikiTried = true;
     const isBra = person.clubId ? (clubhouse.geography[byClub[person.clubId]?.leagueId] ?? '') === 'BRA' : true;
     const langs = isBra ? ['pt', 'en'] : ['en', 'pt'];
-    window.fetchWikiThumbnail(person.name, langs).then(url => {
+    const query = person.wikiTitle || person.name;
+    window.fetchWikiThumbnail(query, langs, 'person').then(url => {
       if (!url) return;
       person.image = url;
       for (const el of document.querySelectorAll(`img.staff-photo[data-staff-id="${CSS.escape(id)}"]`)) {

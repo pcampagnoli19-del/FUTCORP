@@ -216,6 +216,11 @@ function openStaffNegotiation(person, feedback = '', prevOffer = null) {
   const roleOptions = ['CEO', 'Diretor de Futebol', 'Diretor Técnico', 'Coordenador de Base', 'Diretor de Marketing', 'Treinador'];
   if (!roleOptions.includes(defaultRole)) roleOptions.unshift(defaultRole);
 
+  const ent = typeof COACH_ENTOURAGE !== 'undefined' ? (COACH_ENTOURAGE[boardNorm(person.name)] ?? []) : [];
+  const entNote = ent.length
+    ? `<p class="muted"><strong>Comissão técnica fixa incluída:</strong> ${ent.map(e => `${escapeHtml(e.name)} (${escapeHtml(e.role)})`).join(', ')}.</p>`
+    : '';
+
   showDialog('Proposta para dirigente', `
     <div class="profile-hero">
       <div class="profile-identity">${staffPortraitMarkup(person, 'profile-staff-photo')}
@@ -228,6 +233,7 @@ function openStaffNegotiation(person, feedback = '', prevOffer = null) {
     <form id="staff-offer-form" class="offer-form" data-id="${escapeHtml(person.id)}">
       <label>Cargo oferecido <select name="role">${roleOptions.map(r => `<option ${r === defaultRole ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select></label>
       <label>Salário mensal oferecido (R$) <input type="number" name="wage" min="5000" step="5000" value="${defaultWage}" required></label>
+      ${entNote}
       ${employed ? `<p class="muted">Multa rescisória para tirar do ${escapeHtml(byClub[person.clubId].name)}: <strong>${money(buyout)}</strong></p>` : '<p class="muted">Profissional livre no mercado — <strong>sem multa rescisória</strong>.</p>'}
       <p class="muted">Caixa disponível: <strong>${money(state.cash)}</strong></p>
       <button class="primary" type="submit">Enviar proposta</button>
@@ -246,8 +252,22 @@ function evaluateStaffOffer(person, targetRole, wageOffer) {
 
   state.cash -= buyout;
   state.hiredBoard ??= [];
-  // Remove se já existir na diretoria contratada
+  state.dismissedBoard ??= [];
+
+  // Substitui o ocupante anterior do mesmo cargo (impede ter 2 treinadores ou 2 diretores no mesmo cargo!)
+  const hiringCoach = isHeadCoachRole(targetRole);
+  const currentMembers = activeClubBoard(state);
+  const replaced = currentMembers.filter(m =>
+    m.id !== person.id && (hiringCoach ? isHeadCoachRole(m.role) : boardNorm(m.role) === boardNorm(targetRole))
+  );
+  for (const old of replaced) {
+    if (!state.dismissedBoard.includes(old.id)) state.dismissedBoard.push(old.id);
+    state.hiredBoard = state.hiredBoard.filter(m => m.id !== old.id);
+  }
+  // Remove da lista de demitidos caso esteja recontratando alguém
+  state.dismissedBoard = state.dismissedBoard.filter(id => id !== person.id);
   state.hiredBoard = state.hiredBoard.filter(m => m.id !== person.id);
+
   const hiredMember = {
     ...person,
     clubId: state.clubId,
@@ -257,11 +277,38 @@ function evaluateStaffOffer(person, targetRole, wageOffer) {
     freeAgent: false
   };
   state.hiredBoard.push(hiredMember);
-  // Se for cargo de SAF, sincroniza também
+  boardById.set(hiredMember.id, hiredMember);
   if (roles.includes(targetRole)) state.executives[targetRole] = hiredMember;
-  addNews(state, `${person.name} (${person.overall} GER) assinou como ${targetRole}${buyout ? ' após multa de ' + money(buyout) : ' livre no mercado'}.`);
+
+  const ent = hiringCoach ? (COACH_ENTOURAGE[boardNorm(person.name)] ?? []) : [];
+  const entText = ent.length ? ` (com comissão fixa: ${ent.map(e => e.name).join(', ')})` : '';
+  const repText = replaced.length ? ` Substituiu ${replaced.map(r => r.name).join(', ')}.` : '';
+  addNews(state, `${person.name} (${person.overall} GER) assumiu como ${targetRole}${entText}.${repText}`);
   dialog.close();
   save();
   render();
-  notify(`${person.name} agora faz parte da sua diretoria!`);
+  notify(`${person.name} contratado como ${targetRole}!`);
+}
+
+function dismissBoardMember(memberId) {
+  if (!canManage(state)) return notify('Demissões ficam bloqueadas durante a oposição.');
+  const current = activeClubBoard(state).find(m => m.id === memberId);
+  if (!current) return;
+  if (state.mode === 'president' && current.category === 'president') {
+    return notify('No modo Presidente você não pode demitir o presidente eleito.');
+  }
+  const severance = Math.round(current.wage * 3 / 1000) * 1000;
+  state.cash -= severance;
+  state.dismissedBoard ??= [];
+  if (!state.dismissedBoard.includes(current.id)) state.dismissedBoard.push(current.id);
+  state.hiredBoard = (state.hiredBoard ?? []).filter(m => m.id !== current.id);
+  for (const [r, exec] of Object.entries(state.executives ?? {})) {
+    if (exec?.id === current.id) delete state.executives[r];
+  }
+  const ent = isHeadCoachRole(current.role) ? (COACH_ENTOURAGE[boardNorm(current.name)] ?? []) : [];
+  addNews(state, `${current.name} (${current.role}) foi demitido${ent.length ? ' junto com sua comissão técnica fixa' : ''} (rescisão: ${shortMoney(severance)}).`);
+  dialog.close();
+  save();
+  render();
+  notify(`${current.name} demitido.`);
 }
