@@ -24,6 +24,7 @@ try {
   notice.textContent = 'O progresso salvo não pôde ser carregado.';
 }
 let page = 'overview';
+let viewLeagueId = '';
 let filters = {league: '', position: '', overall: 0, query: ''};
 let marketPage = 0;
 let previousSeason = false;
@@ -33,6 +34,9 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&am
 const money = value => currency.format(value);
 const shortMoney = value => compact.format(value);
 const badge = (club, shape = '') => `<span class="club-badge ${shape}" style="--primary:${club.primary};--secondary:${club.secondary}">${club.code}</span>`;
+const clubLink = (club, showEmblem = false) => club
+  ? `<button type="button" class="club-link" data-action="club-view" data-id="${escapeHtml(club.id)}">${showEmblem ? clubEmblem(club) : ''}<span>${escapeHtml(club.name)}</span></button>`
+  : '';
 
 function notify(message) {
   clearTimeout(noticeTimer);
@@ -74,6 +78,7 @@ function setup() {
     if (state && !confirm('Iniciar outra carreira substituirá o progresso salvo. Continuar?')) return;
     state = newGame(clubId, mode, safCapital);
     page = 'overview';
+    viewLeagueId = byClub[clubId].leagueId;
     filters = {league: '', position: '', overall: 0, query: ''};
     marketPage = 0;
     previousSeason = false;
@@ -94,19 +99,19 @@ function overview() {
   const opponent = next && byClub[next.find(id => id !== club.id)];
   const recent = state.ledger[0];
   const venue = clubhouse.clubs[club.id]?.stadium;
-  const heroBg = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(club, venue?.name || club.name) : '');
-  return `<section class="hero club-hero" style="--primary:${club.primary};--secondary:${club.secondary};${heroBg ? "--hero-image:url('" + heroBg + "')" : ''}">
+  const heroBg = venue?.image || window.REAL_STADIUM_PHOTOS?.[club.id] || '';
+  return `<section class="hero club-hero ${heroBg ? 'has-photo' : ''}" data-venue-club="${escapeHtml(club.id)}" style="--primary:${club.primary};--secondary:${club.secondary};${heroBg ? "--hero-image:url('" + heroBg + "')" : ''}">
     <div><span class="eyebrow">${byLeague[club.leagueId].name}</span><h1>${club.name}</h1><p>${office()}</p></div>
     ${clubEmblem(club, 'large')}
   </section>
   <div class="metrics">
     ${metric('Caixa disponível', shortMoney(state.cash), recent ? 'Saldo operacional recente: ' + shortMoney(recent.net) : 'Orçamento inicial')}
     ${metric('Aprovação', state.approval + '%', `Torcida + Conselho<progress max="100" value="${state.approval}" aria-label="Aprovação"></progress>`)}
-    ${metric('Próximo jogo', opponent?.name ?? 'Sem rodada', next ? (next[0] === club.id ? 'Em casa' : 'Fora de casa') : 'Acompanhe o calendário mensal')}
+    ${metric('Próximo jogo', opponent ? clubLink(opponent) : 'Sem rodada', next ? (next[0] === club.id ? 'Em casa' : 'Fora de casa') : 'Acompanhe o calendário mensal')}
   </div>
   <div class="dashboard-grid">
     ${panel('Últimos resultados', state.results.length ? '<ul class="clean-list">' + state.results.map(({home, away, hg, ag}) =>
-      `<li class="result"><span>${byClub[home].name}</span><strong>${hg} × ${ag}</strong><span>${byClub[away].name}</span></li>`).join('') + '</ul>' :
+      `<li class="result"><span>${clubLink(byClub[home])}</span><strong>${hg} × ${ag}</strong><span>${clubLink(byClub[away])}</span></li>`).join('') + '</ul>' :
       '<p class="muted">Avance o mês para disputar as primeiras rodadas.</p>')}
     ${panel('Notícias do clube', '<ul class="clean-list news">' + state.news.slice(0, 6).map(item => `<li>${escapeHtml(item)}</li>`).join('') + '</ul>')}
   </div>`;
@@ -164,7 +169,7 @@ function marketResults() {
   const totalPages = Math.max(1, Math.ceil(players.length / limit));
   marketPage = clamp(marketPage, 0, totalPages - 1);
   const rows = players.slice(marketPage * limit, (marketPage + 1) * limit).map(player =>
-    `<tr><td>${playerButton(player)}</td><td>${byClub[player.clubId].name}</td><td>${player.position}</td><td>${rating(player)}</td>
+    `<tr><td>${playerButton(player)}</td><td>${clubLink(byClub[player.clubId], true)}</td><td>${player.position}</td><td>${rating(player)}</td>
       <td>${money(player.marketValue)}</td><td>${money(priceOf(state, player))}</td>
       <td><button class="secondary small" data-action="bid" data-id="${player.id}" ${canManage(state) ? '' : 'disabled'}>Propor compra</button></td></tr>`);
   return (rows.length ? table(['Jogador', 'Clube', 'Pos.', 'GER', 'Valor', 'Preço pedido', 'Ação'], rows, 'Mercado de transferências')
@@ -232,15 +237,41 @@ function finances() {
       : '<div class="panel"><p class="muted">Avance o mês para fechar o primeiro balanço financeiro de 2027.</p></div>'}`;
 }
 function competition() {
-  const league = byLeague[byClub[state.clubId].leagueId];
+  const ownLeagueId = byClub[state.clubId].leagueId;
+  const activeLeagueId = byLeague[viewLeagueId] ? viewLeagueId : ownLeagueId;
+  const league = byLeague[activeLeagueId];
   const source = previousSeason && state.previousTable ? state.previousTable : state.table;
-  const year = state.year - Number(state.yearEnd) - Number(previousSeason && Boolean(state.previousTable));
-  const standings = league.clubs.map(club => ({club, ...source[league.id][club.id]}))
-    .sort((a, b) => b.p - a.p || (b.gp - b.gc) - (a.gp - a.gc) || b.gp - a.gp || a.club.name.localeCompare(b.club.name, 'pt-BR'));
-  return `<div class="page-heading"><div><h1>${league.name}</h1><p class="muted">Classificação · Temporada ${year}</p></div><button class="secondary" data-action="formats-open">Competições, Estaduais e Intercontinental 2026</button>
-    ${state.previousTable ? `<button class="secondary" data-action="season">${previousSeason ? 'Ver temporada atual' : 'Ver temporada anterior'}</button>` : ''}</div>` +
+  const year = state.year - Number(Boolean(state.yearEnd)) - Number(previousSeason && Boolean(state.previousTable));
+  const standings = sortedStandings(league.id, source);
+  const promoRule = LEAGUE_PYRAMID.find(([, low]) => low === league.id);
+  const relegRule = LEAGUE_PYRAMID.find(([up]) => up === league.id);
+  const promoSpots = promoRule ? promoRule[2] : (league.id === 'bra' ? 4 : 0);
+  const relegSpots = relegRule ? relegRule[2] : 0;
+  const quickBr = ['bra', 'brb', 'brc', 'brd'].filter(id => byLeague[id]);
+  const zoneClass = idx => {
+    if (promoSpots && idx < promoSpots) return 'zone-up';
+    if (relegSpots && idx >= standings.length - relegSpots) return 'zone-down';
+    return '';
+  };
+  return `<div class="page-heading">
+      <div class="comp-head">${leagueCrest(league.id, league.id.slice(0, 3).toUpperCase())}<div><h1>${escapeHtml(league.name)}</h1><p class="muted">Classificação ao vivo · Temporada ${year} · Clique em qualquer clube para ver elenco e diretoria</p></div></div>
+      <div class="comp-controls">
+        <button class="secondary" data-action="formats-open">Estaduais (27 UF) & Intercontinental 2026</button>
+        ${state.previousTable ? `<button class="secondary" data-action="season">${previousSeason ? 'Ver temporada atual' : 'Ver temporada anterior'}</button>` : ''}
+      </div>
+    </div>
+    <div class="panel comp-switcher">
+      <div class="comp-quick">${quickBr.map(id => `<button type="button" class="${id === league.id ? 'primary' : 'secondary'} small" data-action="comp-league" data-id="${id}">${escapeHtml(byLeague[id].name.replace('Brasileirão ', ''))}</button>`).join('')}</div>
+      <label class="comp-select-label"><span>Todas as competições (${leagues.length})</span>
+        <select id="comp-league-select">${leagues.map(l => `<option value="${l.id}" ${l.id === league.id ? 'selected' : ''}>${escapeHtml(l.country + ' — ' + l.name)}</option>`).join('')}</select>
+      </label>
+    </div>
+    <div class="zone-legend">
+      ${promoSpots ? `<span class="legend-up">● ${promoRule ? `Acesso (${promoSpots} sobem)` : `G4 / Libertadores (${promoSpots})`}</span>` : ''}
+      ${relegSpots ? `<span class="legend-down">● Rebaixamento (${relegSpots} caem)</span>` : ''}
+    </div>` +
     table(['#', 'Clube', 'PTS', 'J', 'V', 'E', 'D', 'GP', 'GC', 'SG'], standings.map(({club, p, j, v, e, d, gp, gc}, index) =>
-      `<tr class="${club.id === state.clubId ? 'own-club' : ''}"><td>${index + 1}</td><td><div class="club-cell">${clubEmblem(club)} ${club.name}</div></td><td><strong>${p}</strong></td><td>${j}</td><td>${v}</td><td>${e}</td><td>${d}</td><td>${gp}</td><td>${gc}</td><td>${gp - gc}</td></tr>`), 'Classificação da liga');
+      `<tr class="${club.id === state.clubId ? 'own-club ' : ''}${zoneClass(index)}"><td>${index + 1}</td><td><div class="club-cell">${clubLink(club, true)}</div></td><td><strong>${p}</strong></td><td>${j}</td><td>${v}</td><td>${e}</td><td>${d}</td><td>${gp}</td><td>${gc}</td><td>${gp - gc}</td></tr>`), 'Classificação da liga');
 }
 const renderPage = {catalog, overview, board: staffPage, records: recordsPage, squad: squadPage, market, national: nationalTeamsPage, finance: finances, league: competition};
 function render() {
@@ -256,6 +287,8 @@ function render() {
     <div class="workspace"><header class="toolbar"><span>${months[state.month]} de ${state.year}</span><button class="primary" data-action="advance">Avançar mês <span aria-hidden="true">→</span></button></header>
       <main class="content">${renderPage[page]()}</main></div>
     </div>`;
+  if (typeof hydrateStaffPhotos === 'function') hydrateStaffPhotos(app);
+  if (typeof hydrateVenuePhotos === 'function') hydrateVenuePhotos(app);
 }
 const wiki = 'https://pt-br.soccerwiki.org';
 const normalizeSearch = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
@@ -309,24 +342,56 @@ function catalogResults() {
   }).join('');
   value.innerHTML = `<p class="muted">${results.length.toLocaleString('pt-BR')} resultados${results.length > 30 ? ' · primeiros 30' : ''}</p><ul class="clean-list">${items}</ul>`;
 }
+const clubByNormName = new Map(clubs.map(c => [normalizeSearch(c.name).replace(/[^a-z0-9]/g, ''), c]));
+function findClubByName(rawName) {
+  const cleaned = normalizeSearch(String(rawName ?? '').replace(/-(sp|rj|mg|rs|pr|sc|ba|pe|ce|go|pa|al|rn|se|pb|ma|pi|mt|ms|es|df|am|ac|rr|ro|ap|to)$/i, '')).replace(/[^a-z0-9]/g, '');
+  if (!cleaned) return null;
+  if (clubByNormName.has(cleaned)) return clubByNormName.get(cleaned);
+  for (const [k, c] of clubByNormName) {
+    if (k.includes(cleaned) || cleaned.includes(k)) return c;
+  }
+  return null;
+}
+function transferClubCell(nameOrId, isId = false) {
+  const club = isId ? byClub[nameOrId] : findClubByName(nameOrId);
+  if (club) {
+    return `<button type="button" class="transfer-club-chip" data-action="club-view" data-id="${escapeHtml(club.id)}">${clubEmblem(club)}<span>${escapeHtml(club.name)}</span></button>`;
+  }
+  const initials = String(nameOrId || '?').split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('');
+  return `<span class="transfer-club-chip muted"><span class="transfer-club-mono">${escapeHtml(initials)}</span><span>${escapeHtml(nameOrId)}</span></span>`;
+}
 function playerDetails(player) {
   const info = worldCatalog.details[player.id] ?? {};
   const history = player.transferHistory;
   const production = info.production;
+  const formatFee = fee => {
+    if (fee === null || fee === undefined) return '<span class="fee-badge muted">N/D</span>';
+    if (fee === 0) return '<span class="fee-badge free">Livre / € 0</span>';
+    return `<span class="fee-badge paid">${euros.format(fee)}</span>`;
+  };
   const realMoves = (info.history ?? []).map(([day, origin, destination, fee]) =>
-    `<li>${day.split('-').reverse().join('/')} · ${escapeHtml(origin)} → ${escapeHtml(destination)} · ${fee === null ? 'Valor indisponível' : euros.format(fee)}</li>`);
+    `<tr><td class="transfer-date">${day.split('-').reverse().join('/')}</td>
+      <td><div class="transfer-route">${transferClubCell(origin)}<span class="transfer-arrow">→</span>${transferClubCell(destination)}</div></td>
+      <td class="transfer-fee">${formatFee(fee)}</td></tr>`);
+  const careerMoves = history.map(entry =>
+    `<tr><td class="transfer-date">${entry.season}</td>
+      <td><div class="transfer-route">${transferClubCell(entry.fromClub, true)}<span class="transfer-arrow">→</span>${transferClubCell(entry.toClub, true)}</div></td>
+      <td class="transfer-fee"><span class="fee-badge paid">${money(entry.fee)}</span></td></tr>`);
   const links = [
     info.wikiId ? externalLink(wiki + '/player.php?pid=' + info.wikiId, 'Perfil e histórico na Soccer Wiki') : '',
     info.tmUrl ? externalLink(info.tmUrl, 'Perfil no Transfermarkt') : ''
   ].filter(Boolean).join(' · ');
   const club = byClub[player.clubId];
-  const transferContent = `<h3>Transferências reais</h3>${realMoves.length ? '<p class="muted">Transfermarkt · registros importados até julho de 2026</p><ul class="clean-list movement-list">' + realMoves.join('') + '</ul>' : '<p class="muted">Histórico real indisponível na base importada.</p>'}
-    <h3>Transferências da carreira</h3>${history.length ? '<ul class="clean-list movement-list">' + history.map(entry =>
-      `<li>${entry.season} · ${escapeHtml(byClub[entry.fromClub].name)} → ${escapeHtml(byClub[entry.toClub].name)} · ${money(entry.fee)}</li>`).join('') + '</ul>' : '<p class="muted">Nenhuma transferência nesta carreira.</p>'}`;
+  const transferContent = `<h3>Transferências reais</h3>${realMoves.length
+      ? '<p class="muted" style="margin-bottom:10px">Transfermarkt · registros importados até julho de 2026</p>' + table(['Data', 'Clubes', 'Valor'], realMoves, 'Histórico real de transferências')
+      : '<p class="muted">Histórico real indisponível na base importada.</p>'}
+    <h3 style="margin-top:18px">Transferências da carreira</h3>${careerMoves.length
+      ? table(['Ano', 'Clubes', 'Valor'], careerMoves, 'Transferências na carreira')
+      : '<p class="muted">Nenhuma transferência nesta carreira.</p>'}`;
   showDialog(escapeHtml(player.name), `<div class="profile-hero">
     <div class="profile-identity">${photoMarkup(info.embeddedPhoto ?? info.photo, player.name) || `<span class="profile-avatar">${escapeHtml(player.position)}</span>`}
       <div><span class="kicker">PERFIL DO JOGADOR</span><h3>${escapeHtml(player.name)}</h3>
-      <div class="profile-club">${clubEmblem(club)} <span>${escapeHtml(club.name)} · ${player.position}${player.age === null ? '' : ' · ' + player.age + ' anos'}</span></div></div></div>
+      <div class="profile-club">${clubLink(club, true)} <span>· ${player.position}${player.age === null ? '' : ' · ' + player.age + ' anos'}</span></div></div></div>
     <div class="profile-grade"><strong>${player.overall}</strong><small>${player.provisional ? 'GER estimado' : 'GER'}</small></div></div>
     <div class="profile-tabs" role="tablist" aria-label="Informações do jogador">
       ${[['summary','Visão geral'],['statistics','Números'],['history','Transferências'],['sources','Fontes']].map(([id,label],i)=>
@@ -378,6 +443,10 @@ document.addEventListener('input', event => {
 });
 document.addEventListener('change', event => {
   if (['staff-kind', 'staff-trait'].includes(event.target.id)) staffResults();
+  if (event.target.id === 'comp-league-select') {
+    viewLeagueId = event.target.value;
+    render();
+  }
 });
 app.addEventListener('input', event => {
   const {filter} = event.target.dataset;
@@ -408,7 +477,15 @@ document.addEventListener('click', event => {
   if (action === 'staff-search') showDialog('Diretoria mundial', staffDirectory(), 'profile-dialog');
   if (action === 'staff-member') {
     const person = getBoardMemberById(id) || (state?.hiredBoard ?? []).find(m => m.id === id);
-    if (person) staffDetails(person);
+    if (person) {
+      staffDetails(person);
+      hydrateStaffPhotos(dialog);
+    }
+  }
+  if (action === 'club-view') openClubView(id);
+  if (action === 'comp-league') {
+    viewLeagueId = id;
+    render();
   }
   if (action === 'staff-negotiate') {
     const person = getBoardMemberById(id);

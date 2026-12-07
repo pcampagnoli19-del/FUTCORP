@@ -118,15 +118,24 @@ const CURATED_CLUB_BOARD = {
     {name: 'Carlos Noval', role: 'Gerente de Transição e Base', overall: 84, traits: ['base', 'olheiro']}
   ],
   'bra-SAO': [
-    {name: 'Harry Massis Júnior', role: 'Presidente', overall: 81, traits: ['corporativo', 'blindagem']},
-    {name: 'Rui Costa', role: 'Diretor Executivo de Futebol', overall: 83, traits: ['negociador', 'austeridade']},
+    {
+      name: 'Marcelo Portugal Gouvêa',
+      role: 'Presidente',
+      overall: 85,
+      traits: ['corporativo', 'base', 'blindagem'],
+      image: 'https://conteudo.imguol.com.br/c/esporte/b9/2026/11/09/marcelo-portugal-gouvea-no-lancamento-da-campanha-a-presidencia-do-sao-paulo-1794267231735_v2_450x600.jpg',
+      note: 'Candidato único e presidente do São Paulo FC para o triênio 2027–2029.'
+    },
+    {name: 'Dorival Júnior', role: 'Treinador', overall: 86, traits: ['vencedor', 'grupo', 'base']},
     {name: 'Muricy Ramalho', role: 'Coordenador Técnico', overall: 87, traits: ['vencedor', 'raiz', 'base']},
+    {name: 'Rafinha', role: 'Gerente de Futebol', overall: 82, traits: ['grupo', 'raiz', 'blindagem']},
+    {name: 'Rui Costa', role: 'Diretor Executivo de Futebol', overall: 83, traits: ['negociador', 'austeridade']},
     {name: 'Marcos Biasotto', role: 'Coordenador de Base', overall: 84, traits: ['base', 'olheiro']}
   ],
   'bra-COR': [
     {name: 'Osmar Stabile', role: 'Presidente', overall: 77, traits: ['blindagem', 'raiz']},
     {name: 'Fabinho Soldado', role: 'Diretor Executivo de Futebol', overall: 83, traits: ['negociador', 'grupo']},
-    {name: 'Dorival Júnior', role: 'Treinador', overall: 85, traits: ['vencedor', 'grupo', 'base']},
+    {name: 'Ramón Díaz', role: 'Treinador', overall: 83, traits: ['vencedor', 'grupo', 'raiz']},
     {name: 'Alex Brasil', role: 'Coordenador de Base', overall: 80, traits: ['base', 'olheiro']}
   ],
   'bra-BOT': [
@@ -669,7 +678,11 @@ function buildClubBoard(clubId) {
   };
 
   for (const item of curated) registerMember(item, 'curated');
-  for (const item of wikiStaff) registerMember(item, 'wiki');
+  const hasCuratedPresident = members.some(m => m.category === 'president');
+  for (const item of wikiStaff) {
+    if (hasCuratedPresident && roleCategory(item.role) === 'president') continue;
+    registerMember(item, 'wiki');
+  }
 
   // Garante que TODO clube do jogo tenha pelo menos os pilares essenciais de direção.
   const essentialRoles = [
@@ -755,4 +768,25 @@ function boardEffectsFor(state) {
     basePower: members.filter(m => m.traits?.includes('base')).reduce((max, m) => Math.max(max, m.overall), 0),
     baseLeader: members.find(m => m.traits?.includes('base')) ?? null
   };
+}
+
+function hydrateStaffPhotos(root = document) {
+  if (typeof window === 'undefined' || typeof window.fetchWikiThumbnail !== 'function') return;
+  const imgs = [...root.querySelectorAll('img.staff-photo[data-staff-id]')];
+  for (const img of imgs) {
+    const id = img.dataset.staffId;
+    const person = getBoardMemberById(id);
+    if (!person || person.image || person._wikiTried) continue;
+    person._wikiTried = true;
+    const isBra = person.clubId ? (clubhouse.geography[byClub[person.clubId]?.leagueId] ?? '') === 'BRA' : true;
+    const langs = isBra ? ['pt', 'en'] : ['en', 'pt'];
+    window.fetchWikiThumbnail(person.name, langs).then(url => {
+      if (!url) return;
+      person.image = url;
+      for (const el of document.querySelectorAll(`img.staff-photo[data-staff-id="${CSS.escape(id)}"]`)) {
+        el.dataset.fallback = person.portrait;
+        el.src = url;
+      }
+    });
+  }
 }

@@ -218,6 +218,55 @@ function simulateMonth(state) {
     }
   }
 }
+const LEAGUE_PYRAMID = [
+  ['bra', 'brb', 4],
+  ['brb', 'brc', 4],
+  ['brc', 'brd', 4],
+  ['eng', 'eflchampionship', 3],
+  ['esp', 'laligahypermotion', 3],
+  ['ita', 'seriebkt', 3],
+  ['ger', 'bundesliga2', 2],
+  ['fra', 'ligue2bkt', 2]
+];
+
+function sortedStandings(leagueId, tableMap) {
+  const league = byLeague[leagueId];
+  if (!league || !tableMap?.[leagueId]) return [];
+  return league.clubs
+    .map(club => ({club, ...(tableMap[leagueId][club.id] ?? {p: 0, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0})}))
+    .sort((a, b) => b.p - a.p || (b.gp - b.gc) - (a.gp - a.gc) || b.gp - a.gp || a.club.name.localeCompare(b.club.name, 'pt-BR'));
+}
+
+function applyPromotionsAndRelegations(state) {
+  const moves = [];
+  for (const [upperId, lowerId, count] of LEAGUE_PYRAMID) {
+    const upper = byLeague[upperId], lower = byLeague[lowerId];
+    if (!upper || !lower || upper.clubs.length <= count || lower.clubs.length <= count) continue;
+    const upRank = sortedStandings(upperId, state.table);
+    const lowRank = sortedStandings(lowerId, state.table);
+    const relegated = upRank.slice(-count).map(r => r.club);
+    const promoted = lowRank.slice(0, count).map(r => r.club);
+    moves.push({upper, lower, relegated, promoted, upperChamp: upRank[0]?.club});
+  }
+  for (const {upper, lower, relegated, promoted, upperChamp} of moves) {
+    for (const club of relegated) {
+      upper.clubs = upper.clubs.filter(c => c.id !== club.id);
+      club.leagueId = lower.id;
+      lower.clubs.push(club);
+    }
+    for (const club of promoted) {
+      lower.clubs = lower.clubs.filter(c => c.id !== club.id);
+      club.leagueId = upper.id;
+      upper.clubs.push(club);
+    }
+    schedules[upper.id] = schedule(upper);
+    schedules[lower.id] = schedule(lower);
+    if (upper.id === 'bra') {
+      addNews(state, `Brasileirão ${state.year - 1}: ${upperChamp?.name ?? ''} campeão! Sobem: ${promoted.map(c => c.name).join(', ')}. Caem: ${relegated.map(c => c.name).join(', ')}.`);
+    }
+  }
+}
+
 function advance(state) {
   if (state.yearEnd) {
     state.previousTable = state.table;
@@ -260,6 +309,7 @@ function advance(state) {
     state.year++;
     state.month = 0;
     state.yearEnd = true;
+    applyPromotionsAndRelegations(state);
     let promotedYouth = 0;
     state.players.forEach(player => {
       if (player.age !== null) player.age++;
@@ -280,7 +330,7 @@ function advance(state) {
     if (promotedYouth > 0 && effects?.baseLeader) {
       addNews(state, `Trabalho de Base (${effects.baseLeader.name}) evoluiu o GER de ${promotedYouth} ${promotedYouth > 1 ? 'jovens' : 'jovem'} do elenco.`);
     }
-    addNews(state, 'Temporada ' + (state.year - 1) + ' encerrada. Os elencos foram atualizados.');
+    addNews(state, 'Temporada ' + (state.year - 1) + ' encerrada. Acessos, rebaixamentos e elencos atualizados.');
   }
   if (state.mode === 'president' && state.processed === state.electionAt) {
     const votes = clamp(Math.round((state.mandate ? state.approval : 100 - state.approval) + random(-8, 8)), 0, 100);
