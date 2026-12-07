@@ -491,6 +491,7 @@ document.addEventListener('click', event => {
     const person = getBoardMemberById(id);
     if (person) openStaffNegotiation(person);
   }
+  if (action === 'staff-dismiss') dismissBoardMember(id);
   if (action === 'sponsor-open') {
     const slot = SPONSOR_SLOTS.find(s => s.id === id);
     if (!slot || !canManage(state)) return;

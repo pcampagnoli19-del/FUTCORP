@@ -59,10 +59,15 @@
   };
 
   const wikiThumbCache = new Map();
-  window.fetchWikiThumbnail = async function fetchWikiThumbnail(title, langs = ['pt', 'en']) {
+  window.fetchWikiThumbnail = async function fetchWikiThumbnail(title, langs = ['pt', 'en'], kind = 'stadium') {
     if (!title) return null;
-    const key = title + '|' + langs.join(',');
+    const key = title + '|' + langs.join(',') + '|' + kind;
     if (wikiThumbCache.has(key)) return wikiThumbCache.get(key);
+    const isFootballPerson = data => {
+      const text = `${data?.description ?? ''} ${data?.extract ?? ''}`.toLowerCase();
+      return /(futebol|football|soccer|treinador|técnico|dirigente|jogador|manager|coach|midfielder|defender|forward|goalkeeper|presidente.*clube|futebolista)/i.test(text);
+    };
+    const isBadImage = url => /(logo|escudo|crest|flag|bandeira|coat_of_arms|map|mapa|icon|emblem|sao_paulo_fc|\.svg)/i.test(url || '');
     const promise = (async () => {
       for (const lang of langs) {
         try {
@@ -70,20 +75,24 @@
           const res = await fetch(url);
           if (!res.ok) continue;
           const data = await res.json();
+          if (data?.type === 'disambiguation') continue;
+          if (kind === 'person' && !isFootballPerson(data)) continue;
           const img = data?.originalimage?.source || data?.thumbnail?.source;
-          if (img) return img;
+          if (img && (kind !== 'person' || !isBadImage(img))) return img;
         } catch {}
       }
-      // Fallback: busca na API de pesquisa da Wikipédia
-      for (const lang of langs) {
-        try {
-          const sUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(title)}&gsrlimit=1&prop=pageimages&pithumbsize=900&format=json&origin=*`;
-          const res = await fetch(sUrl);
-          if (!res.ok) continue;
-          const data = await res.json();
-          const pages = Object.values(data?.query?.pages ?? {});
-          if (pages[0]?.thumbnail?.source) return pages[0].thumbnail.source;
-        } catch {}
+      // Busca aberta APENAS para estádios (nunca para pessoas, evitando homônimos absurdos!)
+      if (kind !== 'person') {
+        for (const lang of langs) {
+          try {
+            const sUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(title + ' stadium')}&gsrlimit=1&prop=pageimages&pithumbsize=900&format=json&origin=*`;
+            const res = await fetch(sUrl);
+            if (!res.ok) continue;
+            const data = await res.json();
+            const pages = Object.values(data?.query?.pages ?? {});
+            if (pages[0]?.thumbnail?.source && !isBadImage(pages[0].thumbnail.source)) return pages[0].thumbnail.source;
+          } catch {}
+        }
       }
       return null;
     })();
