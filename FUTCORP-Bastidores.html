@@ -317,6 +317,34 @@ button { transition:background-color .15s,border-color .15s; }
 .offer-form label {display:grid;gap:6px;}
 .nt-list li {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:.86rem;}
 .trophy-image {object-fit:contain;background:transparent;}
+.club-link {display:inline-flex;align-items:center;gap:8px;background:transparent;border:0;color:var(--text);padding:0;font-weight:650;text-align:left;}
+.club-link:hover {color:var(--accent);}
+.club-link .crest-tile {width:26px;min-width:26px;height:26px;}
+.comp-head {display:flex;align-items:center;gap:14px;}
+.comp-head h1 {margin:0;}
+.comp-head .league-emblem {width:46px;height:46px;}
+.comp-controls {display:flex;gap:8px;flex-wrap:wrap;}
+.comp-switcher {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;margin-bottom:12px;}
+.comp-quick {display:flex;gap:8px;flex-wrap:wrap;}
+.comp-select-label {display:flex;align-items:center;gap:10px;min-width:260px;flex:0 1 360px;}
+.comp-select-label span {white-space:nowrap;font-size:.82rem;}
+.zone-legend {display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-bottom:10px;}
+.legend-up {color:#6ee7b7;}
+.legend-down {color:#fca5a5;}
+tr.zone-up td:first-child {box-shadow:inset 4px 0 0 #34d399;}
+tr.zone-down td:first-child {box-shadow:inset 4px 0 0 #f87171;}
+.transfer-date {color:var(--muted);font-variant-numeric:tabular-nums;font-size:.82rem;}
+.transfer-route {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.transfer-arrow {color:var(--accent);font-weight:800;}
+.transfer-club-chip {display:inline-flex;align-items:center;gap:6px;background:#0d1f2b;border:1px solid var(--edge);border-radius:999px;padding:3px 9px 3px 4px;color:var(--text);font-size:.82rem;font-weight:600;}
+button.transfer-club-chip:hover {border-color:var(--teal);color:var(--accent);}
+.transfer-club-chip .crest-tile {width:22px;min-width:22px;height:22px;}
+.transfer-club-chip .crest-tile img {padding:2px;border-radius:50%;}
+.transfer-club-mono {display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1b3644;color:var(--teal);font-size:.66rem;font-weight:800;}
+.fee-badge {display:inline-block;padding:3px 8px;border-radius:6px;font-size:.78rem;font-weight:750;}
+.fee-badge.paid {background:#392e14;border:1px solid #84682b;color:#f7d88b;}
+.fee-badge.free {background:#10382e;border:1px solid #2b7a62;color:#7ef2c8;}
+.fee-badge.muted {background:#142530;color:var(--muted);}
 @media (max-width:640px) {
   .directory-filters {grid-template-columns:minmax(0,1fr);}
   .kit-showcase {grid-template-columns:minmax(0,1fr);}
@@ -366,117 +394,102 @@ const formatsData = {"serieC":["Amazonas","Anápolis","Barra-SC","Botafogo-PB","
     return String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
-  // 1. Logos SVG sem fundo para campeonatos (garante logo limpa para Série A/B/C/D e ligas sem logo)
-  function leagueBadgeSvg(title, sub, primary, secondary) {
-    return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="${primary}"/>
-          <stop offset="100%" stop-color="${secondary}"/>
-        </linearGradient>
-      </defs>
-      <path d="M32 4 L56 13 V33 C56 47 45 56 32 60 C19 56 8 47 8 33 V13 Z" fill="url(#lg)" stroke="#f5f6ed" stroke-opacity="0.7" stroke-width="2.2"/>
-      <path d="M32 9 L51 16.5 V32.5 C51 43.5 42.5 51 32 54.5 C21.5 51 13 43.5 13 32.5 V16.5 Z" fill="#0b1b26" fill-opacity="0.34"/>
-      <text x="32" y="34" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="16" font-weight="900" fill="#ffffff">${title}</text>
-      <text x="32" y="47" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="8.5" font-weight="800" fill="#f3d28d">${sub}</text>
-    </svg>`);
-  }
+  const wm = (file, width = 1000) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}${width ? '?width=' + width : ''}`;
 
-  // 2. Escudo SVG sem fundo para clubes novos ou sem escudo na base
+  // 1. Escudo de fallback limpo apenas para clubes da Série C/D sem escudo importado
   function clubCrestSvg(code, primary, secondary) {
     return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
       <path d="M32 5 L54 13 V32 C54 45 44 54 32 59 C20 54 10 45 10 32 V13 Z" fill="${primary}" stroke="${secondary}" stroke-width="3"/>
-      <path d="M32 8 L50 15 V32 C50 42 42 50 32 54 Z" fill="${secondary}" fill-opacity="0.18"/>
-      <rect x="13" y="24" width="38" height="16" rx="3" fill="#09151e" fill-opacity="0.65"/>
-      <text x="32" y="36" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="13" font-weight="900" fill="#ffffff">${code.slice(0, 4)}</text>
+      <text x="32" y="37" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="14" font-weight="900" fill="#ffffff">${code.slice(0, 4)}</text>
     </svg>`);
   }
 
-  // 3. Troféus SVG 100% transparentes (sem fundo quadrado!)
-  function trophySvg(kind) {
-    const palette = {
-      libertadores: ['#f7d88b', '#b8892b', '#d9e2ec'],
-      intercontinental: ['#f3d28d', '#a67b26', '#8fd9ce'],
-      clubworld: ['#ffe08a', '#c48f22', '#ffffff'],
-      ucl: ['#e6eef5', '#8fa3b5', '#ffffff'],
-      brazil: ['#ffe26a', '#c99714', '#2eb872'],
-      copabrasil: ['#f7d88b', '#b8861e', '#2eb872'],
-      paulista: ['#e9eff5', '#90a4b8', '#f3d28d'],
-      sudamericana: ['#dfe8f0', '#7e95aa', '#f3d28d']
-    }[kind] ?? ['#f3d28d', '#a67b26', '#ffffff'];
-    const [c1, c2, c3] = palette;
-    if (kind === 'ucl') {
-      return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 76">
-        <defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
-        <path d="M16 14 C6 14 6 34 18 36 M48 14 C58 14 58 34 46 36" fill="none" stroke="url(#t)" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="M18 10 H46 L42 40 C41 47 37 51 32 52 C27 51 23 47 22 40 Z" fill="url(#t)"/>
-        <rect x="27" y="51" width="10" height="10" rx="2" fill="${c2}"/>
-        <path d="M19 61 H45 L48 70 H16 Z" fill="url(#t)"/>
-        <path d="M24 16 L26 38" stroke="${c3}" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>`);
-    }
-    return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 76">
-      <defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
-      <circle cx="32" cy="14" r="8" fill="url(#t)" stroke="${c3}" stroke-opacity="0.45" stroke-width="1.5"/>
-      <path d="M18 22 H46 L42 42 C40 48 36 52 32 53 C28 52 24 48 22 42 Z" fill="url(#t)"/>
-      <path d="M18 25 C10 26 11 39 20 40 M46 25 C54 26 53 39 44 40" fill="none" stroke="url(#t)" stroke-width="3.2" stroke-linecap="round"/>
-      <rect x="28" y="52" width="8" height="9" fill="${c2}"/>
-      <path d="M18 61 H46 L49 71 H15 Z" fill="#183241" stroke="url(#t)" stroke-width="2"/>
-      <rect x="23" y="64" width="18" height="3.5" rx="1.5" fill="${c3}" fill-opacity="0.85"/>
-    </svg>`);
-  }
-
-  // Substitui os troféus com fundo sólido por SVGs transparentes sem fundo
+  // 2. Troféus REAIS em PNG transparente (sem substituir os PNGs reais por desenhos/emojis!)
   if (typeof clubhouse !== 'undefined' && clubhouse.trophies) {
-    for (const key of ['libertadores', 'intercontinental', 'clubworld', 'ucl', 'brazil', 'copabrasil', 'paulista', 'sudamericana']) {
-      clubhouse.trophies[key] = {
-        source: clubhouse.trophies[key]?.source || 'https://www.fifa.com',
-        image: trophySvg(key)
-      };
-    }
+    clubhouse.trophies.libertadores = {
+      source: 'https://commons.wikimedia.org/wiki/File:Conmebol_Copa_Libertadores_Trophy45013.png',
+      image: wm('Conmebol_Copa_Libertadores_Trophy45013.png', 240)
+    };
+    clubhouse.trophies.seriec = {
+      source: 'https://commons.wikimedia.org/wiki/File:BrasileiraoC2015-.png',
+      image: wm('BrasileiraoC2015-.png', 240)
+    };
   }
 
-  // 4. Arte arquitetônica SVG de estádio nas cores do clube (fallback rico quando sem foto)
-  window.stadiumArtSvg = function stadiumArtSvg(club, venueName) {
-    const p = club?.primary || '#1c4d5e';
-    const s = club?.secondary || '#f3d28d';
-    const label = String(venueName || club?.name || 'Estádio').replace(/[<>&"]/g, '');
-    return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#091824"/>
-          <stop offset="55%" stop-color="${p}" stop-opacity="0.52"/>
-          <stop offset="100%" stop-color="#0c202e"/>
-        </linearGradient>
-        <radialGradient id="glowL" cx="0.22" cy="0.18" r="0.35">
-          <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.55"/>
-          <stop offset="100%" stop-color="#fff8d6" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="glowR" cx="0.78" cy="0.18" r="0.35">
-          <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.55"/>
-          <stop offset="100%" stop-color="#fff8d6" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="pitch" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1d6b45"/>
-          <stop offset="100%" stop-color="#12452d"/>
-        </linearGradient>
-      </defs>
-      <rect width="960" height="420" fill="url(#sky)"/>
-      <rect width="960" height="420" fill="url(#glowL)"/>
-      <rect width="960" height="420" fill="url(#glowR)"/>
-      <path d="M60 250 Q480 120 900 250 L930 330 Q480 250 30 330 Z" fill="#132b3a" stroke="${s}" stroke-opacity="0.45" stroke-width="3"/>
-      <path d="M110 255 Q480 155 850 255 L880 310 Q480 245 80 310 Z" fill="${p}" fill-opacity="0.58"/>
-      <path d="M150 265 Q480 190 810 265 L830 296 Q480 245 130 296 Z" fill="${s}" fill-opacity="0.22"/>
-      <ellipse cx="480" cy="345" rx="410" ry="95" fill="url(#pitch)" stroke="#7ce0a8" stroke-opacity="0.4" stroke-width="2"/>
-      <ellipse cx="480" cy="345" rx="70" ry="20" fill="none" stroke="#d8ffe8" stroke-opacity="0.42" stroke-width="2"/>
-      <line x1="480" y1="255" x2="480" y2="420" stroke="#d8ffe8" stroke-opacity="0.38" stroke-width="2"/>
-      <rect x="190" y="70" width="8" height="120" fill="#2d4c5d"/>
-      <rect x="762" y="70" width="8" height="120" fill="#2d4c5d"/>
-      <rect x="174" y="64" width="40" height="12" rx="4" fill="#fff7d1"/>
-      <rect x="746" y="64" width="40" height="12" rx="4" fill="#fff7d1"/>
-      <text x="920" y="400" text-anchor="end" font-family="Segoe UI,system-ui,sans-serif" font-size="14" font-weight="700" fill="#d0e3e9" fill-opacity="0.55">${label}</text>
-    </svg>`);
+  // 3. Fotos REAIS dos estádios (Wikimedia Commons) + busca automática na Wikipédia para todos os demais
+  const REAL_STADIUM_PHOTOS = {
+    'bra-PAL': wm('AllianzParquePanorâmica.jpg', 1000),
+    'bra-FLA': wm('Maracanã_2014.jpg', 1000),
+    'bra-FLU': wm('Maracanã_2014.jpg', 1000),
+    'bra-SAO': wm('Estádio_do_Morumbi.jpg', 1000),
+    'bra-COR': wm('ARENA_CORINTHIANS.jpg', 1000),
+    'bra-SAN': wm('Estádio_Urbano_Caldeira_-_Vila_Belmiro.jpg', 1000),
+    'bra-BOT': wm('Estádio_Nilton_Santos,_rampa.jpg', 1000),
+    'bra-CAM': wm('ARENA_MRV.jpg', 1000),
+    'bra-CRU': wm('Mineirão_Aérea.jpg', 1000),
+    'bra-GRE': wm('Arena_do_Grêmio_2014.jpg', 1000),
+    'bra-INT': wm('Interior_do_Estádio_Beira_Rio_2024.jpg', 1000),
+    'bra-BAH': wm('Panorama_Arena_Fonte_Nova.jpg', 1000),
+    'bra-CFC': wm('Estádio_Major_Antônio_Couto_Pereira_-_panoramio.jpg', 1000),
+    'bra-VIT': wm('Estádio_Barradão_-_Esporte_Clube_Vitória_6.jpg', 1000),
+    'ger-MUN': wm('Allianz_Arena_zu_verschiedenen_Zeiten.jpg', 1000)
   };
+
+  const wikiThumbCache = new Map();
+  window.fetchWikiThumbnail = async function fetchWikiThumbnail(title, langs = ['pt', 'en']) {
+    if (!title) return null;
+    const key = title + '|' + langs.join(',');
+    if (wikiThumbCache.has(key)) return wikiThumbCache.get(key);
+    const promise = (async () => {
+      for (const lang of langs) {
+        try {
+          const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const img = data?.originalimage?.source || data?.thumbnail?.source;
+          if (img) return img;
+        } catch {}
+      }
+      // Fallback: busca na API de pesquisa da Wikipédia
+      for (const lang of langs) {
+        try {
+          const sUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(title)}&gsrlimit=1&prop=pageimages&pithumbsize=900&format=json&origin=*`;
+          const res = await fetch(sUrl);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const pages = Object.values(data?.query?.pages ?? {});
+          if (pages[0]?.thumbnail?.source) return pages[0].thumbnail.source;
+        } catch {}
+      }
+      return null;
+    })();
+    wikiThumbCache.set(key, promise);
+    return promise;
+  };
+
+  window.resolveClubStadiumPhoto = async function resolveClubStadiumPhoto(clubId) {
+    const venue = clubhouse.clubs[clubId]?.stadium;
+    if (venue?.image) return venue.image;
+    if (REAL_STADIUM_PHOTOS[clubId]) {
+      clubhouse.clubs[clubId] ??= {staff: [], honours: []};
+      clubhouse.clubs[clubId].stadium ??= {};
+      clubhouse.clubs[clubId].stadium.image = REAL_STADIUM_PHOTOS[clubId];
+      return REAL_STADIUM_PHOTOS[clubId];
+    }
+    const query = venue?.article || venue?.name;
+    if (!query) return null;
+    const isBra = (clubhouse.geography[byClub[clubId]?.leagueId] ?? '') === 'BRA';
+    const img = await window.fetchWikiThumbnail(query, isBra ? ['pt', 'en'] : ['en', 'pt']);
+    if (img) {
+      clubhouse.clubs[clubId] ??= {staff: [], honours: []};
+      clubhouse.clubs[clubId].stadium ??= {};
+      clubhouse.clubs[clubId].stadium.image = img;
+    }
+    return img;
+  };
+
+  window.REAL_STADIUM_PHOTOS = REAL_STADIUM_PHOTOS;
 
   // 5. Atualização das Divisões Brasileiras para 2027 (baseada no encerramento de 05/12/2026)
   const braLeague = leagues.find(l => l.id === 'bra');
@@ -613,24 +626,47 @@ const formatsData = {"serieC":["Amazonas","Anápolis","Barra-SC","Botafogo-PB","
   realRosters.sources.brc = {name: 'CBF · Série C 2027', date: '2026-12-06', url: 'https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-c'};
   realRosters.sources.brd = {name: 'CBF · Série D 2027', date: '2026-12-06', url: 'https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-d'};
 
-  clubhouse.leagueLogos.brc = leagueBadgeSvg('C', 'SÉRIE C', '#1b5e20', '#0d3311');
-  clubhouse.leagueLogos.brd = leagueBadgeSvg('D', 'SÉRIE D', '#8c5a14', '#4d2f07');
-  // Garante logo SVG sem fundo para todas as ligas que não tinham logo
-  for (const l of leagues) {
-    if (!clubhouse.leagueLogos[l.id]) {
-      const h = hash27(l.id);
-      const hues = ['#164e63', '#1e3a8a', '#065f46', '#7c2d12', '#581c87', '#831843', '#365314'];
-      const c1 = hues[h % hues.length];
-      const c2 = '#0d1e29';
-      const code = l.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
-      clubhouse.leagueLogos[l.id] = leagueBadgeSvg(code, (clubhouse.geography[l.id] || 'INT').slice(0, 3), c1, c2);
-    }
+  // Logos OFICIAIS das competições (Wikimedia Commons + ESPN CDN — zero escudos genéricos!)
+  clubhouse.leagueLogos.brc = 'https://upload.wikimedia.org/wikipedia/pt/b/ba/Campeonato_Brasileiro_de_Futebol_de_2022_-_S%C3%A9rie_C.png';
+  clubhouse.leagueLogos.brd = wm('Campeonato_Brasileiro_Série_D_logo_(2022).svg', 240);
+  const officialLeagueLogos = {
+    eflchampionship: 'https://a.espncdn.com/i/leaguelogos/soccer/500/24.png',
+    eflleagueone: 'https://a.espncdn.com/i/leaguelogos/soccer/500/25.png',
+    eflleaguetwo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/26.png',
+    scottishpremiership: 'https://a.espncdn.com/i/leaguelogos/soccer/500/45.png',
+    laligahypermotion: 'https://a.espncdn.com/i/leaguelogos/soccer/500/16.png',
+    bundesliga2: 'https://a.espncdn.com/i/leaguelogos/soccer/500/11.png',
+    seriebkt: 'https://a.espncdn.com/i/leaguelogos/soccer/500/13.png',
+    ligue2bkt: 'https://a.espncdn.com/i/leaguelogos/soccer/500/96.png',
+    '1aproleague': 'https://a.espncdn.com/i/leaguelogos/soccer/500/6.png',
+    obundesliga: 'https://a.espncdn.com/i/leaguelogos/soccer/500/5.png',
+    bracksuperleague: 'https://a.espncdn.com/i/leaguelogos/soccer/500/17.png',
+    superliga: 'https://a.espncdn.com/i/leaguelogos/soccer/500/7.png',
+    allsvenskan: 'https://a.espncdn.com/i/leaguelogos/soccer/500/16.png',
+    eliteserien: 'https://a.espncdn.com/i/leaguelogos/soccer/500/13.png',
+    roshnsaudileague: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2488.png',
+    ligacolombia: 'https://a.espncdn.com/i/leaguelogos/soccer/500/1543.png',
+    isuzuutealeague: 'https://a.espncdn.com/i/leaguelogos/soccer/500/1308.png',
+    csl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2350.png',
+    isl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2341.png'
+  };
+  for (const [lid, url] of Object.entries(officialLeagueLogos)) {
+    if (!clubhouse.leagueLogos[lid]) clubhouse.leagueLogos[lid] = url;
   }
 
-  // Garante escudos SVG sem fundo para todos os clubes que eventualmente não tenham escudo
+  // Garante escudos SVG apenas para clubes da Série C/D que não possuem escudo importado
   for (const club of clubs) {
     if (!clubhouse.crests[club.id]) {
       clubhouse.crests[club.id] = clubCrestSvg(club.code || club.name.slice(0, 3).toUpperCase(), club.primary || '#1c4d5e', club.secondary || '#f3d28d');
+    }
+  }
+
+  // Aplica as fotos reais de estádios do Wikimedia Commons onde ainda não havia foto embutida
+  for (const [cid, imgUrl] of Object.entries(REAL_STADIUM_PHOTOS)) {
+    clubhouse.clubs[cid] ??= {staff: [], honours: []};
+    clubhouse.clubs[cid].stadium ??= {};
+    if (!clubhouse.clubs[cid].stadium.image) {
+      clubhouse.clubs[cid].stadium.image = imgUrl;
     }
   }
 
@@ -863,15 +899,24 @@ const CURATED_CLUB_BOARD = {
     {name: 'Carlos Noval', role: 'Gerente de Transição e Base', overall: 84, traits: ['base', 'olheiro']}
   ],
   'bra-SAO': [
-    {name: 'Harry Massis Júnior', role: 'Presidente', overall: 81, traits: ['corporativo', 'blindagem']},
-    {name: 'Rui Costa', role: 'Diretor Executivo de Futebol', overall: 83, traits: ['negociador', 'austeridade']},
+    {
+      name: 'Marcelo Portugal Gouvêa',
+      role: 'Presidente',
+      overall: 85,
+      traits: ['corporativo', 'base', 'blindagem'],
+      image: 'https://conteudo.imguol.com.br/c/esporte/b9/2026/11/09/marcelo-portugal-gouvea-no-lancamento-da-campanha-a-presidencia-do-sao-paulo-1794267231735_v2_450x600.jpg',
+      note: 'Candidato único e presidente do São Paulo FC para o triênio 2027–2029.'
+    },
+    {name: 'Dorival Júnior', role: 'Treinador', overall: 86, traits: ['vencedor', 'grupo', 'base']},
     {name: 'Muricy Ramalho', role: 'Coordenador Técnico', overall: 87, traits: ['vencedor', 'raiz', 'base']},
+    {name: 'Rafinha', role: 'Gerente de Futebol', overall: 82, traits: ['grupo', 'raiz', 'blindagem']},
+    {name: 'Rui Costa', role: 'Diretor Executivo de Futebol', overall: 83, traits: ['negociador', 'austeridade']},
     {name: 'Marcos Biasotto', role: 'Coordenador de Base', overall: 84, traits: ['base', 'olheiro']}
   ],
   'bra-COR': [
     {name: 'Osmar Stabile', role: 'Presidente', overall: 77, traits: ['blindagem', 'raiz']},
     {name: 'Fabinho Soldado', role: 'Diretor Executivo de Futebol', overall: 83, traits: ['negociador', 'grupo']},
-    {name: 'Dorival Júnior', role: 'Treinador', overall: 85, traits: ['vencedor', 'grupo', 'base']},
+    {name: 'Ramón Díaz', role: 'Treinador', overall: 83, traits: ['vencedor', 'grupo', 'raiz']},
     {name: 'Alex Brasil', role: 'Coordenador de Base', overall: 80, traits: ['base', 'olheiro']}
   ],
   'bra-BOT': [
@@ -1414,7 +1459,11 @@ function buildClubBoard(clubId) {
   };
 
   for (const item of curated) registerMember(item, 'curated');
-  for (const item of wikiStaff) registerMember(item, 'wiki');
+  const hasCuratedPresident = members.some(m => m.category === 'president');
+  for (const item of wikiStaff) {
+    if (hasCuratedPresident && roleCategory(item.role) === 'president') continue;
+    registerMember(item, 'wiki');
+  }
 
   // Garante que TODO clube do jogo tenha pelo menos os pilares essenciais de direção.
   const essentialRoles = [
@@ -1500,6 +1549,27 @@ function boardEffectsFor(state) {
     basePower: members.filter(m => m.traits?.includes('base')).reduce((max, m) => Math.max(max, m.overall), 0),
     baseLeader: members.find(m => m.traits?.includes('base')) ?? null
   };
+}
+
+function hydrateStaffPhotos(root = document) {
+  if (typeof window === 'undefined' || typeof window.fetchWikiThumbnail !== 'function') return;
+  const imgs = [...root.querySelectorAll('img.staff-photo[data-staff-id]')];
+  for (const img of imgs) {
+    const id = img.dataset.staffId;
+    const person = getBoardMemberById(id);
+    if (!person || person.image || person._wikiTried) continue;
+    person._wikiTried = true;
+    const isBra = person.clubId ? (clubhouse.geography[byClub[person.clubId]?.leagueId] ?? '') === 'BRA' : true;
+    const langs = isBra ? ['pt', 'en'] : ['en', 'pt'];
+    window.fetchWikiThumbnail(person.name, langs).then(url => {
+      if (!url) return;
+      person.image = url;
+      for (const el of document.querySelectorAll(`img.staff-photo[data-staff-id="${CSS.escape(id)}"]`)) {
+        el.dataset.fallback = person.portrait;
+        el.src = url;
+      }
+    });
+  }
 }
 </script>
 <script>
@@ -1968,6 +2038,55 @@ function simulateMonth(state) {
     }
   }
 }
+const LEAGUE_PYRAMID = [
+  ['bra', 'brb', 4],
+  ['brb', 'brc', 4],
+  ['brc', 'brd', 4],
+  ['eng', 'eflchampionship', 3],
+  ['esp', 'laligahypermotion', 3],
+  ['ita', 'seriebkt', 3],
+  ['ger', 'bundesliga2', 2],
+  ['fra', 'ligue2bkt', 2]
+];
+
+function sortedStandings(leagueId, tableMap) {
+  const league = byLeague[leagueId];
+  if (!league || !tableMap?.[leagueId]) return [];
+  return league.clubs
+    .map(club => ({club, ...(tableMap[leagueId][club.id] ?? {p: 0, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0})}))
+    .sort((a, b) => b.p - a.p || (b.gp - b.gc) - (a.gp - a.gc) || b.gp - a.gp || a.club.name.localeCompare(b.club.name, 'pt-BR'));
+}
+
+function applyPromotionsAndRelegations(state) {
+  const moves = [];
+  for (const [upperId, lowerId, count] of LEAGUE_PYRAMID) {
+    const upper = byLeague[upperId], lower = byLeague[lowerId];
+    if (!upper || !lower || upper.clubs.length <= count || lower.clubs.length <= count) continue;
+    const upRank = sortedStandings(upperId, state.table);
+    const lowRank = sortedStandings(lowerId, state.table);
+    const relegated = upRank.slice(-count).map(r => r.club);
+    const promoted = lowRank.slice(0, count).map(r => r.club);
+    moves.push({upper, lower, relegated, promoted, upperChamp: upRank[0]?.club});
+  }
+  for (const {upper, lower, relegated, promoted, upperChamp} of moves) {
+    for (const club of relegated) {
+      upper.clubs = upper.clubs.filter(c => c.id !== club.id);
+      club.leagueId = lower.id;
+      lower.clubs.push(club);
+    }
+    for (const club of promoted) {
+      lower.clubs = lower.clubs.filter(c => c.id !== club.id);
+      club.leagueId = upper.id;
+      upper.clubs.push(club);
+    }
+    schedules[upper.id] = schedule(upper);
+    schedules[lower.id] = schedule(lower);
+    if (upper.id === 'bra') {
+      addNews(state, `Brasileirão ${state.year - 1}: ${upperChamp?.name ?? ''} campeão! Sobem: ${promoted.map(c => c.name).join(', ')}. Caem: ${relegated.map(c => c.name).join(', ')}.`);
+    }
+  }
+}
+
 function advance(state) {
   if (state.yearEnd) {
     state.previousTable = state.table;
@@ -2010,6 +2129,7 @@ function advance(state) {
     state.year++;
     state.month = 0;
     state.yearEnd = true;
+    applyPromotionsAndRelegations(state);
     let promotedYouth = 0;
     state.players.forEach(player => {
       if (player.age !== null) player.age++;
@@ -2030,7 +2150,7 @@ function advance(state) {
     if (promotedYouth > 0 && effects?.baseLeader) {
       addNews(state, `Trabalho de Base (${effects.baseLeader.name}) evoluiu o GER de ${promotedYouth} ${promotedYouth > 1 ? 'jovens' : 'jovem'} do elenco.`);
     }
-    addNews(state, 'Temporada ' + (state.year - 1) + ' encerrada. Os elencos foram atualizados.');
+    addNews(state, 'Temporada ' + (state.year - 1) + ' encerrada. Acessos, rebaixamentos e elencos atualizados.');
   }
   if (state.mode === 'president' && state.processed === state.electionAt) {
     const votes = clamp(Math.round((state.mandate ? state.approval : 100 - state.approval) + random(-8, 8)), 0, 100);
@@ -2809,6 +2929,7 @@ function wireHome(onSubmit) {
       <div><span>Caixa após compra</span><strong class="${remaining < 0 ? 'negative' : 'positive'}">${remaining < 0 ? 'Capital insuficiente' : shortMoney(remaining)}</strong></div>`;
     startBtn.disabled = remaining < 0;
   };
+  let stadiumReqId = 0;
   const updateClubCard = () => {
     const selected = byClub[club.value];
     const venue = selected && clubhouse.clubs[selected.id]?.stadium;
@@ -2816,12 +2937,20 @@ function wireHome(onSubmit) {
     document.querySelector('#home-club-card').innerHTML = selected ? `${clubEmblem(selected)}<span>
       <strong>${escapeHtml(selected.name)}</strong><small>${escapeHtml(venue?.name ?? byLeague[selected.leagueId].name)}${comm ? ' · SAF: ' + shortMoney(comm.valuation) : ''}</small></span>` : '';
     if (selected && heroEl) {
-      const heroImg = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(selected, venue?.name || selected.name) : '');
-      heroEl.style.setProperty('--hero-image', heroImg ? `url('${heroImg}')` : 'none');
+      const req = ++stadiumReqId;
+      const immediateImg = venue?.image || window.REAL_STADIUM_PHOTOS?.[selected.id] || '';
+      heroEl.style.setProperty('--hero-image', immediateImg ? `url('${immediateImg}')` : 'none');
       if (heroMeta) {
         heroMeta.innerHTML = `<strong>${escapeHtml(venue?.name ?? selected.name)}</strong>
           <span>${venue?.capacity ? shortNumber(venue.capacity) + ' lugares · ' : ''}${shortNumber(clubs.length)} clubes jogáveis</span>
           ${venue?.imageSource ? externalLink(venue.imageSource, 'Foto do estádio') : `<span>${escapeHtml(byLeague[selected.leagueId].name)}</span>`}`;
+      }
+      if (!immediateImg && typeof window.resolveClubStadiumPhoto === 'function') {
+        window.resolveClubStadiumPhoto(selected.id).then(img => {
+          if (img && req === stadiumReqId && heroEl.isConnected) {
+            heroEl.style.setProperty('--hero-image', `url('${img}')`);
+          }
+        });
       }
     }
     updateSafBox();
@@ -2875,20 +3004,32 @@ function wireHome(onSubmit) {
 const trophyNames = [
   [/libertadores/i,'libertadores'], [/intercontinental/i,'intercontinental'],
   [/mundial|club world cup/i,'clubworld'], [/champions league|european cup/i,'ucl'],
-  [/série a|brasileirão/i,'brazil'], [/copa do brasil/i,'copabrasil'], [/paulista/i,'paulista'], [/sul-americana|sudamericana/i,'sudamericana']
+  [/série c/i,'seriec'], [/série a|série b|brasileirão/i,'brazil'], [/copa do brasil/i,'copabrasil'], [/paulista/i,'paulista'], [/sul-americana|sudamericana/i,'sudamericana']
 ];
 function trophyImage(name) {
   const id = trophyNames.find(([pattern]) => pattern.test(name))?.[1];
   const asset = id && clubhouse.trophies?.[id];
-  return asset?.image ? `<a href="${escapeHtml(asset.source)}" target="_blank" rel="noopener noreferrer" aria-label="Fonte da foto do troféu"><img class="trophy-image" src="${escapeHtml(asset.image)}" alt="" width="56" height="64"></a>`
+  return asset?.image ? `<a href="${escapeHtml(asset.source)}" target="_blank" rel="noopener noreferrer" aria-label="Fonte da foto do troféu"><img class="trophy-image" src="${escapeHtml(asset.image)}" alt="" width="56" height="64" referrerpolicy="no-referrer"></a>`
     : `<span class="trophy-placeholder" aria-hidden="true">🏆</span>`;
 }
 function venuePanel(club) {
   const venue = clubhouse.clubs[club.id]?.stadium;
-  const img = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(club, venue?.name || club.name) : '');
-  return `<section class="venue-panel ${img ? 'has-photo' : ''}" ${img ? `style="--venue-image:url('${img}')"` : ''}>
+  const img = venue?.image || window.REAL_STADIUM_PHOTOS?.[club.id] || '';
+  return `<section class="venue-panel ${img ? 'has-photo' : ''}" data-venue-club="${escapeHtml(club.id)}" ${img ? `style="--venue-image:url('${img}')"` : ''}>
     <div><span class="kicker"><i></i> ESTÁDIO</span><h2>${escapeHtml(venue?.name ?? 'Estádio sem ficha')}</h2>
      <p>${venue?.capacity ? shortNumber(venue.capacity) + ' lugares' : ''}${venue?.imageSource ? ' · ' + externalLink(venue.imageSource,'Foto e fonte') : ''}</p></div></section>`;
+}
+function hydrateVenuePhotos(root = document) {
+  if (typeof window.resolveClubStadiumPhoto !== 'function') return;
+  for (const el of root.querySelectorAll('[data-venue-club]')) {
+    const cid = el.dataset.venueClub;
+    if (el.classList.contains('has-photo')) continue;
+    window.resolveClubStadiumPhoto(cid).then(img => {
+      if (!img || !el.isConnected) return;
+      el.style.setProperty('--venue-image', `url('${img}')`);
+      el.classList.add('has-photo');
+    });
+  }
 }
 const staffRoleName = role => ({
   'Chief executive officer':'CEO','Chief executive':'CEO','Sporting director':'Diretor de futebol','Technical director':'Diretor técnico',
@@ -2928,7 +3069,54 @@ function traitChips(traits = []) {
 function staffPortraitMarkup(person, sizeClass = '') {
   const src = person.image || person.portrait;
   const fallback = person.portrait && person.image ? ` data-fallback="${escapeHtml(person.portrait)}"` : '';
-  return `<img class="player-photo staff-photo ${sizeClass}" src="${escapeHtml(src)}" alt="Foto de ${escapeHtml(person.name)}" width="64" height="72" referrerpolicy="no-referrer"${fallback}>`;
+  return `<img class="player-photo staff-photo ${sizeClass}" data-staff-id="${escapeHtml(person.id)}" src="${escapeHtml(src)}" alt="Foto de ${escapeHtml(person.name)}" width="64" height="72" referrerpolicy="no-referrer"${fallback}>`;
+}
+function openClubView(clubId) {
+  const club = byClub[clubId];
+  if (!club) return;
+  const squad = squadOf(state, clubId).sort((a, b) => b.overall - a.overall);
+  const members = buildClubBoard(clubId);
+  const data = clubhouse.clubs[clubId] ?? {};
+  const honours = data.honours ?? [];
+  const comm = clubCommercialBase(clubId);
+  const own = clubId === state.clubId;
+  const squadRows = squad.map(p => `<tr>
+    <td>${playerButton(p)}</td><td>${p.position}</td><td>${rating(p)}</td><td>${p.age ?? '—'}</td><td>${shortMoney(p.marketValue)}</td>
+    <td>${own ? '<small class="muted">Seu elenco</small>' : `<button class="secondary small" data-action="bid" data-id="${p.id}" ${canManage(state) ? '' : 'disabled'}>Propor</button>`}</td>
+  </tr>`);
+  const boardCards = members.map(person => `<button type="button" class="panel staff-card staff-card-button" data-action="staff-member" data-id="${escapeHtml(person.id)}">
+    ${staffPortraitMarkup(person)}
+    <div class="staff-card-body">
+      <div class="staff-card-top"><p class="kicker">${escapeHtml(person.role)}</p><span class="staff-ger">${person.overall}</span></div>
+      <h2>${escapeHtml(person.name)}</h2>
+      ${traitChips(person.traits)}
+    </div></button>`).join('');
+  showDialog(escapeHtml(club.name), `<div class="profile-hero">
+    <div class="profile-identity">${clubEmblem(club, 'large')}
+      <div><span class="kicker">${escapeHtml(byLeague[club.leagueId]?.name ?? '')}</span><h3>${escapeHtml(club.name)}</h3>
+      <p class="muted">Valuation SAF: <strong>${shortMoney(comm.valuation)}</strong> · Dívida: ${shortMoney(comm.debt)} · Fornecedora: ${escapeHtml(comm.supplier)}</p></div></div>
+    <div class="profile-grade"><strong>${club.reputation}</strong><small>REP</small></div></div>
+    <div class="profile-tabs" role="tablist" aria-label="Informações do clube">
+      ${[['club-squad', `Elenco (${squad.length})`], ['club-board', `Diretoria (${members.length})`], ['club-info', 'Estádio, Camisa e Troféus']].map(([id, label], i) =>
+        `<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-action="profile-tab" data-id="${id}">${label}</button>`).join('')}
+    </div>
+    <div id="panel-club-squad" role="tabpanel" aria-labelledby="tab-club-squad">
+      ${table(['Jogador', 'Pos.', 'GER', 'Idade', 'Valor', 'Ação'], squadRows, 'Elenco de ' + club.name)}
+    </div>
+    <div id="panel-club-board" role="tabpanel" aria-labelledby="tab-club-board" hidden>
+      <section class="staff-grid">${boardCards}</section>
+    </div>
+    <div id="panel-club-info" role="tabpanel" aria-labelledby="tab-club-info" hidden>
+      ${venuePanel(club)}
+      <div class="panel kit-showcase compact-kit" style="margin-top:14px">
+        <div class="kit-preview">${clubKitSvg(club, comm.supplier, comm.sponsors, 'front')}<span>Frente</span></div>
+        <div class="kit-preview">${clubKitSvg(club, comm.supplier, comm.sponsors, 'back')}<span>Costas</span></div>
+      </div>
+      <h3 style="margin-top:16px">Sala de troféus</h3>
+      ${honours.length ? `<div class="honour-grid">${honours.map(t => `<article class="panel trophy-card">${trophyImage(t.name)}<div><h3>${escapeHtml(t.name)}</h3><p>${escapeHtml(t.years.join(' · '))}</p></div></article>`).join('')}</div>` : '<p class="muted">Sem títulos cadastrados na base.</p>'}
+    </div>`, 'profile-dialog wide-dialog athlete-dialog');
+  hydrateStaffPhotos(dialog);
+  hydrateVenuePhotos(dialog);
 }
 function staffDetails(person) {
   const club = person.clubId ? byClub[person.clubId] : null;
@@ -3095,6 +3283,7 @@ try {
   notice.textContent = 'O progresso salvo não pôde ser carregado.';
 }
 let page = 'overview';
+let viewLeagueId = '';
 let filters = {league: '', position: '', overall: 0, query: ''};
 let marketPage = 0;
 let previousSeason = false;
@@ -3104,6 +3293,9 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&am
 const money = value => currency.format(value);
 const shortMoney = value => compact.format(value);
 const badge = (club, shape = '') => `<span class="club-badge ${shape}" style="--primary:${club.primary};--secondary:${club.secondary}">${club.code}</span>`;
+const clubLink = (club, showEmblem = false) => club
+  ? `<button type="button" class="club-link" data-action="club-view" data-id="${escapeHtml(club.id)}">${showEmblem ? clubEmblem(club) : ''}<span>${escapeHtml(club.name)}</span></button>`
+  : '';
 
 function notify(message) {
   clearTimeout(noticeTimer);
@@ -3145,6 +3337,7 @@ function setup() {
     if (state && !confirm('Iniciar outra carreira substituirá o progresso salvo. Continuar?')) return;
     state = newGame(clubId, mode, safCapital);
     page = 'overview';
+    viewLeagueId = byClub[clubId].leagueId;
     filters = {league: '', position: '', overall: 0, query: ''};
     marketPage = 0;
     previousSeason = false;
@@ -3165,19 +3358,19 @@ function overview() {
   const opponent = next && byClub[next.find(id => id !== club.id)];
   const recent = state.ledger[0];
   const venue = clubhouse.clubs[club.id]?.stadium;
-  const heroBg = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(club, venue?.name || club.name) : '');
-  return `<section class="hero club-hero" style="--primary:${club.primary};--secondary:${club.secondary};${heroBg ? "--hero-image:url('" + heroBg + "')" : ''}">
+  const heroBg = venue?.image || window.REAL_STADIUM_PHOTOS?.[club.id] || '';
+  return `<section class="hero club-hero ${heroBg ? 'has-photo' : ''}" data-venue-club="${escapeHtml(club.id)}" style="--primary:${club.primary};--secondary:${club.secondary};${heroBg ? "--hero-image:url('" + heroBg + "')" : ''}">
     <div><span class="eyebrow">${byLeague[club.leagueId].name}</span><h1>${club.name}</h1><p>${office()}</p></div>
     ${clubEmblem(club, 'large')}
   </section>
   <div class="metrics">
     ${metric('Caixa disponível', shortMoney(state.cash), recent ? 'Saldo operacional recente: ' + shortMoney(recent.net) : 'Orçamento inicial')}
     ${metric('Aprovação', state.approval + '%', `Torcida + Conselho<progress max="100" value="${state.approval}" aria-label="Aprovação"></progress>`)}
-    ${metric('Próximo jogo', opponent?.name ?? 'Sem rodada', next ? (next[0] === club.id ? 'Em casa' : 'Fora de casa') : 'Acompanhe o calendário mensal')}
+    ${metric('Próximo jogo', opponent ? clubLink(opponent) : 'Sem rodada', next ? (next[0] === club.id ? 'Em casa' : 'Fora de casa') : 'Acompanhe o calendário mensal')}
   </div>
   <div class="dashboard-grid">
     ${panel('Últimos resultados', state.results.length ? '<ul class="clean-list">' + state.results.map(({home, away, hg, ag}) =>
-      `<li class="result"><span>${byClub[home].name}</span><strong>${hg} × ${ag}</strong><span>${byClub[away].name}</span></li>`).join('') + '</ul>' :
+      `<li class="result"><span>${clubLink(byClub[home])}</span><strong>${hg} × ${ag}</strong><span>${clubLink(byClub[away])}</span></li>`).join('') + '</ul>' :
       '<p class="muted">Avance o mês para disputar as primeiras rodadas.</p>')}
     ${panel('Notícias do clube', '<ul class="clean-list news">' + state.news.slice(0, 6).map(item => `<li>${escapeHtml(item)}</li>`).join('') + '</ul>')}
   </div>`;
@@ -3235,7 +3428,7 @@ function marketResults() {
   const totalPages = Math.max(1, Math.ceil(players.length / limit));
   marketPage = clamp(marketPage, 0, totalPages - 1);
   const rows = players.slice(marketPage * limit, (marketPage + 1) * limit).map(player =>
-    `<tr><td>${playerButton(player)}</td><td>${byClub[player.clubId].name}</td><td>${player.position}</td><td>${rating(player)}</td>
+    `<tr><td>${playerButton(player)}</td><td>${clubLink(byClub[player.clubId], true)}</td><td>${player.position}</td><td>${rating(player)}</td>
       <td>${money(player.marketValue)}</td><td>${money(priceOf(state, player))}</td>
       <td><button class="secondary small" data-action="bid" data-id="${player.id}" ${canManage(state) ? '' : 'disabled'}>Propor compra</button></td></tr>`);
   return (rows.length ? table(['Jogador', 'Clube', 'Pos.', 'GER', 'Valor', 'Preço pedido', 'Ação'], rows, 'Mercado de transferências')
@@ -3303,15 +3496,41 @@ function finances() {
       : '<div class="panel"><p class="muted">Avance o mês para fechar o primeiro balanço financeiro de 2027.</p></div>'}`;
 }
 function competition() {
-  const league = byLeague[byClub[state.clubId].leagueId];
+  const ownLeagueId = byClub[state.clubId].leagueId;
+  const activeLeagueId = byLeague[viewLeagueId] ? viewLeagueId : ownLeagueId;
+  const league = byLeague[activeLeagueId];
   const source = previousSeason && state.previousTable ? state.previousTable : state.table;
-  const year = state.year - Number(state.yearEnd) - Number(previousSeason && Boolean(state.previousTable));
-  const standings = league.clubs.map(club => ({club, ...source[league.id][club.id]}))
-    .sort((a, b) => b.p - a.p || (b.gp - b.gc) - (a.gp - a.gc) || b.gp - a.gp || a.club.name.localeCompare(b.club.name, 'pt-BR'));
-  return `<div class="page-heading"><div><h1>${league.name}</h1><p class="muted">Classificação · Temporada ${year}</p></div><button class="secondary" data-action="formats-open">Competições, Estaduais e Intercontinental 2026</button>
-    ${state.previousTable ? `<button class="secondary" data-action="season">${previousSeason ? 'Ver temporada atual' : 'Ver temporada anterior'}</button>` : ''}</div>` +
+  const year = state.year - Number(Boolean(state.yearEnd)) - Number(previousSeason && Boolean(state.previousTable));
+  const standings = sortedStandings(league.id, source);
+  const promoRule = LEAGUE_PYRAMID.find(([, low]) => low === league.id);
+  const relegRule = LEAGUE_PYRAMID.find(([up]) => up === league.id);
+  const promoSpots = promoRule ? promoRule[2] : (league.id === 'bra' ? 4 : 0);
+  const relegSpots = relegRule ? relegRule[2] : 0;
+  const quickBr = ['bra', 'brb', 'brc', 'brd'].filter(id => byLeague[id]);
+  const zoneClass = idx => {
+    if (promoSpots && idx < promoSpots) return 'zone-up';
+    if (relegSpots && idx >= standings.length - relegSpots) return 'zone-down';
+    return '';
+  };
+  return `<div class="page-heading">
+      <div class="comp-head">${leagueCrest(league.id, league.id.slice(0, 3).toUpperCase())}<div><h1>${escapeHtml(league.name)}</h1><p class="muted">Classificação ao vivo · Temporada ${year} · Clique em qualquer clube para ver elenco e diretoria</p></div></div>
+      <div class="comp-controls">
+        <button class="secondary" data-action="formats-open">Estaduais (27 UF) & Intercontinental 2026</button>
+        ${state.previousTable ? `<button class="secondary" data-action="season">${previousSeason ? 'Ver temporada atual' : 'Ver temporada anterior'}</button>` : ''}
+      </div>
+    </div>
+    <div class="panel comp-switcher">
+      <div class="comp-quick">${quickBr.map(id => `<button type="button" class="${id === league.id ? 'primary' : 'secondary'} small" data-action="comp-league" data-id="${id}">${escapeHtml(byLeague[id].name.replace('Brasileirão ', ''))}</button>`).join('')}</div>
+      <label class="comp-select-label"><span>Todas as competições (${leagues.length})</span>
+        <select id="comp-league-select">${leagues.map(l => `<option value="${l.id}" ${l.id === league.id ? 'selected' : ''}>${escapeHtml(l.country + ' — ' + l.name)}</option>`).join('')}</select>
+      </label>
+    </div>
+    <div class="zone-legend">
+      ${promoSpots ? `<span class="legend-up">● ${promoRule ? `Acesso (${promoSpots} sobem)` : `G4 / Libertadores (${promoSpots})`}</span>` : ''}
+      ${relegSpots ? `<span class="legend-down">● Rebaixamento (${relegSpots} caem)</span>` : ''}
+    </div>` +
     table(['#', 'Clube', 'PTS', 'J', 'V', 'E', 'D', 'GP', 'GC', 'SG'], standings.map(({club, p, j, v, e, d, gp, gc}, index) =>
-      `<tr class="${club.id === state.clubId ? 'own-club' : ''}"><td>${index + 1}</td><td><div class="club-cell">${clubEmblem(club)} ${club.name}</div></td><td><strong>${p}</strong></td><td>${j}</td><td>${v}</td><td>${e}</td><td>${d}</td><td>${gp}</td><td>${gc}</td><td>${gp - gc}</td></tr>`), 'Classificação da liga');
+      `<tr class="${club.id === state.clubId ? 'own-club ' : ''}${zoneClass(index)}"><td>${index + 1}</td><td><div class="club-cell">${clubLink(club, true)}</div></td><td><strong>${p}</strong></td><td>${j}</td><td>${v}</td><td>${e}</td><td>${d}</td><td>${gp}</td><td>${gc}</td><td>${gp - gc}</td></tr>`), 'Classificação da liga');
 }
 const renderPage = {catalog, overview, board: staffPage, records: recordsPage, squad: squadPage, market, national: nationalTeamsPage, finance: finances, league: competition};
 function render() {
@@ -3327,6 +3546,8 @@ function render() {
     <div class="workspace"><header class="toolbar"><span>${months[state.month]} de ${state.year}</span><button class="primary" data-action="advance">Avançar mês <span aria-hidden="true">→</span></button></header>
       <main class="content">${renderPage[page]()}</main></div>
     </div>`;
+  if (typeof hydrateStaffPhotos === 'function') hydrateStaffPhotos(app);
+  if (typeof hydrateVenuePhotos === 'function') hydrateVenuePhotos(app);
 }
 const wiki = 'https://pt-br.soccerwiki.org';
 const normalizeSearch = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
@@ -3380,24 +3601,56 @@ function catalogResults() {
   }).join('');
   value.innerHTML = `<p class="muted">${results.length.toLocaleString('pt-BR')} resultados${results.length > 30 ? ' · primeiros 30' : ''}</p><ul class="clean-list">${items}</ul>`;
 }
+const clubByNormName = new Map(clubs.map(c => [normalizeSearch(c.name).replace(/[^a-z0-9]/g, ''), c]));
+function findClubByName(rawName) {
+  const cleaned = normalizeSearch(String(rawName ?? '').replace(/-(sp|rj|mg|rs|pr|sc|ba|pe|ce|go|pa|al|rn|se|pb|ma|pi|mt|ms|es|df|am|ac|rr|ro|ap|to)$/i, '')).replace(/[^a-z0-9]/g, '');
+  if (!cleaned) return null;
+  if (clubByNormName.has(cleaned)) return clubByNormName.get(cleaned);
+  for (const [k, c] of clubByNormName) {
+    if (k.includes(cleaned) || cleaned.includes(k)) return c;
+  }
+  return null;
+}
+function transferClubCell(nameOrId, isId = false) {
+  const club = isId ? byClub[nameOrId] : findClubByName(nameOrId);
+  if (club) {
+    return `<button type="button" class="transfer-club-chip" data-action="club-view" data-id="${escapeHtml(club.id)}">${clubEmblem(club)}<span>${escapeHtml(club.name)}</span></button>`;
+  }
+  const initials = String(nameOrId || '?').split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('');
+  return `<span class="transfer-club-chip muted"><span class="transfer-club-mono">${escapeHtml(initials)}</span><span>${escapeHtml(nameOrId)}</span></span>`;
+}
 function playerDetails(player) {
   const info = worldCatalog.details[player.id] ?? {};
   const history = player.transferHistory;
   const production = info.production;
+  const formatFee = fee => {
+    if (fee === null || fee === undefined) return '<span class="fee-badge muted">N/D</span>';
+    if (fee === 0) return '<span class="fee-badge free">Livre / € 0</span>';
+    return `<span class="fee-badge paid">${euros.format(fee)}</span>`;
+  };
   const realMoves = (info.history ?? []).map(([day, origin, destination, fee]) =>
-    `<li>${day.split('-').reverse().join('/')} · ${escapeHtml(origin)} → ${escapeHtml(destination)} · ${fee === null ? 'Valor indisponível' : euros.format(fee)}</li>`);
+    `<tr><td class="transfer-date">${day.split('-').reverse().join('/')}</td>
+      <td><div class="transfer-route">${transferClubCell(origin)}<span class="transfer-arrow">→</span>${transferClubCell(destination)}</div></td>
+      <td class="transfer-fee">${formatFee(fee)}</td></tr>`);
+  const careerMoves = history.map(entry =>
+    `<tr><td class="transfer-date">${entry.season}</td>
+      <td><div class="transfer-route">${transferClubCell(entry.fromClub, true)}<span class="transfer-arrow">→</span>${transferClubCell(entry.toClub, true)}</div></td>
+      <td class="transfer-fee"><span class="fee-badge paid">${money(entry.fee)}</span></td></tr>`);
   const links = [
     info.wikiId ? externalLink(wiki + '/player.php?pid=' + info.wikiId, 'Perfil e histórico na Soccer Wiki') : '',
     info.tmUrl ? externalLink(info.tmUrl, 'Perfil no Transfermarkt') : ''
   ].filter(Boolean).join(' · ');
   const club = byClub[player.clubId];
-  const transferContent = `<h3>Transferências reais</h3>${realMoves.length ? '<p class="muted">Transfermarkt · registros importados até julho de 2026</p><ul class="clean-list movement-list">' + realMoves.join('') + '</ul>' : '<p class="muted">Histórico real indisponível na base importada.</p>'}
-    <h3>Transferências da carreira</h3>${history.length ? '<ul class="clean-list movement-list">' + history.map(entry =>
-      `<li>${entry.season} · ${escapeHtml(byClub[entry.fromClub].name)} → ${escapeHtml(byClub[entry.toClub].name)} · ${money(entry.fee)}</li>`).join('') + '</ul>' : '<p class="muted">Nenhuma transferência nesta carreira.</p>'}`;
+  const transferContent = `<h3>Transferências reais</h3>${realMoves.length
+      ? '<p class="muted" style="margin-bottom:10px">Transfermarkt · registros importados até julho de 2026</p>' + table(['Data', 'Clubes', 'Valor'], realMoves, 'Histórico real de transferências')
+      : '<p class="muted">Histórico real indisponível na base importada.</p>'}
+    <h3 style="margin-top:18px">Transferências da carreira</h3>${careerMoves.length
+      ? table(['Ano', 'Clubes', 'Valor'], careerMoves, 'Transferências na carreira')
+      : '<p class="muted">Nenhuma transferência nesta carreira.</p>'}`;
   showDialog(escapeHtml(player.name), `<div class="profile-hero">
     <div class="profile-identity">${photoMarkup(info.embeddedPhoto ?? info.photo, player.name) || `<span class="profile-avatar">${escapeHtml(player.position)}</span>`}
       <div><span class="kicker">PERFIL DO JOGADOR</span><h3>${escapeHtml(player.name)}</h3>
-      <div class="profile-club">${clubEmblem(club)} <span>${escapeHtml(club.name)} · ${player.position}${player.age === null ? '' : ' · ' + player.age + ' anos'}</span></div></div></div>
+      <div class="profile-club">${clubLink(club, true)} <span>· ${player.position}${player.age === null ? '' : ' · ' + player.age + ' anos'}</span></div></div></div>
     <div class="profile-grade"><strong>${player.overall}</strong><small>${player.provisional ? 'GER estimado' : 'GER'}</small></div></div>
     <div class="profile-tabs" role="tablist" aria-label="Informações do jogador">
       ${[['summary','Visão geral'],['statistics','Números'],['history','Transferências'],['sources','Fontes']].map(([id,label],i)=>
@@ -3449,6 +3702,10 @@ document.addEventListener('input', event => {
 });
 document.addEventListener('change', event => {
   if (['staff-kind', 'staff-trait'].includes(event.target.id)) staffResults();
+  if (event.target.id === 'comp-league-select') {
+    viewLeagueId = event.target.value;
+    render();
+  }
 });
 app.addEventListener('input', event => {
   const {filter} = event.target.dataset;
@@ -3479,7 +3736,15 @@ document.addEventListener('click', event => {
   if (action === 'staff-search') showDialog('Diretoria mundial', staffDirectory(), 'profile-dialog');
   if (action === 'staff-member') {
     const person = getBoardMemberById(id) || (state?.hiredBoard ?? []).find(m => m.id === id);
-    if (person) staffDetails(person);
+    if (person) {
+      staffDetails(person);
+      hydrateStaffPhotos(dialog);
+    }
+  }
+  if (action === 'club-view') openClubView(id);
+  if (action === 'comp-league') {
+    viewLeagueId = id;
+    render();
   }
   if (action === 'staff-negotiate') {
     const person = getBoardMemberById(id);

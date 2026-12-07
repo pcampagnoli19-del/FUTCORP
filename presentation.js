@@ -156,6 +156,7 @@ function wireHome(onSubmit) {
       <div><span>Caixa após compra</span><strong class="${remaining < 0 ? 'negative' : 'positive'}">${remaining < 0 ? 'Capital insuficiente' : shortMoney(remaining)}</strong></div>`;
     startBtn.disabled = remaining < 0;
   };
+  let stadiumReqId = 0;
   const updateClubCard = () => {
     const selected = byClub[club.value];
     const venue = selected && clubhouse.clubs[selected.id]?.stadium;
@@ -163,12 +164,20 @@ function wireHome(onSubmit) {
     document.querySelector('#home-club-card').innerHTML = selected ? `${clubEmblem(selected)}<span>
       <strong>${escapeHtml(selected.name)}</strong><small>${escapeHtml(venue?.name ?? byLeague[selected.leagueId].name)}${comm ? ' · SAF: ' + shortMoney(comm.valuation) : ''}</small></span>` : '';
     if (selected && heroEl) {
-      const heroImg = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(selected, venue?.name || selected.name) : '');
-      heroEl.style.setProperty('--hero-image', heroImg ? `url('${heroImg}')` : 'none');
+      const req = ++stadiumReqId;
+      const immediateImg = venue?.image || window.REAL_STADIUM_PHOTOS?.[selected.id] || '';
+      heroEl.style.setProperty('--hero-image', immediateImg ? `url('${immediateImg}')` : 'none');
       if (heroMeta) {
         heroMeta.innerHTML = `<strong>${escapeHtml(venue?.name ?? selected.name)}</strong>
           <span>${venue?.capacity ? shortNumber(venue.capacity) + ' lugares · ' : ''}${shortNumber(clubs.length)} clubes jogáveis</span>
           ${venue?.imageSource ? externalLink(venue.imageSource, 'Foto do estádio') : `<span>${escapeHtml(byLeague[selected.leagueId].name)}</span>`}`;
+      }
+      if (!immediateImg && typeof window.resolveClubStadiumPhoto === 'function') {
+        window.resolveClubStadiumPhoto(selected.id).then(img => {
+          if (img && req === stadiumReqId && heroEl.isConnected) {
+            heroEl.style.setProperty('--hero-image', `url('${img}')`);
+          }
+        });
       }
     }
     updateSafBox();
@@ -222,20 +231,32 @@ function wireHome(onSubmit) {
 const trophyNames = [
   [/libertadores/i,'libertadores'], [/intercontinental/i,'intercontinental'],
   [/mundial|club world cup/i,'clubworld'], [/champions league|european cup/i,'ucl'],
-  [/série a|brasileirão/i,'brazil'], [/copa do brasil/i,'copabrasil'], [/paulista/i,'paulista'], [/sul-americana|sudamericana/i,'sudamericana']
+  [/série c/i,'seriec'], [/série a|série b|brasileirão/i,'brazil'], [/copa do brasil/i,'copabrasil'], [/paulista/i,'paulista'], [/sul-americana|sudamericana/i,'sudamericana']
 ];
 function trophyImage(name) {
   const id = trophyNames.find(([pattern]) => pattern.test(name))?.[1];
   const asset = id && clubhouse.trophies?.[id];
-  return asset?.image ? `<a href="${escapeHtml(asset.source)}" target="_blank" rel="noopener noreferrer" aria-label="Fonte da foto do troféu"><img class="trophy-image" src="${escapeHtml(asset.image)}" alt="" width="56" height="64"></a>`
+  return asset?.image ? `<a href="${escapeHtml(asset.source)}" target="_blank" rel="noopener noreferrer" aria-label="Fonte da foto do troféu"><img class="trophy-image" src="${escapeHtml(asset.image)}" alt="" width="56" height="64" referrerpolicy="no-referrer"></a>`
     : `<span class="trophy-placeholder" aria-hidden="true">🏆</span>`;
 }
 function venuePanel(club) {
   const venue = clubhouse.clubs[club.id]?.stadium;
-  const img = venue?.image || (typeof stadiumArtSvg === 'function' ? stadiumArtSvg(club, venue?.name || club.name) : '');
-  return `<section class="venue-panel ${img ? 'has-photo' : ''}" ${img ? `style="--venue-image:url('${img}')"` : ''}>
+  const img = venue?.image || window.REAL_STADIUM_PHOTOS?.[club.id] || '';
+  return `<section class="venue-panel ${img ? 'has-photo' : ''}" data-venue-club="${escapeHtml(club.id)}" ${img ? `style="--venue-image:url('${img}')"` : ''}>
     <div><span class="kicker"><i></i> ESTÁDIO</span><h2>${escapeHtml(venue?.name ?? 'Estádio sem ficha')}</h2>
      <p>${venue?.capacity ? shortNumber(venue.capacity) + ' lugares' : ''}${venue?.imageSource ? ' · ' + externalLink(venue.imageSource,'Foto e fonte') : ''}</p></div></section>`;
+}
+function hydrateVenuePhotos(root = document) {
+  if (typeof window.resolveClubStadiumPhoto !== 'function') return;
+  for (const el of root.querySelectorAll('[data-venue-club]')) {
+    const cid = el.dataset.venueClub;
+    if (el.classList.contains('has-photo')) continue;
+    window.resolveClubStadiumPhoto(cid).then(img => {
+      if (!img || !el.isConnected) return;
+      el.style.setProperty('--venue-image', `url('${img}')`);
+      el.classList.add('has-photo');
+    });
+  }
 }
 const staffRoleName = role => ({
   'Chief executive officer':'CEO','Chief executive':'CEO','Sporting director':'Diretor de futebol','Technical director':'Diretor técnico',
@@ -275,7 +296,54 @@ function traitChips(traits = []) {
 function staffPortraitMarkup(person, sizeClass = '') {
   const src = person.image || person.portrait;
   const fallback = person.portrait && person.image ? ` data-fallback="${escapeHtml(person.portrait)}"` : '';
-  return `<img class="player-photo staff-photo ${sizeClass}" src="${escapeHtml(src)}" alt="Foto de ${escapeHtml(person.name)}" width="64" height="72" referrerpolicy="no-referrer"${fallback}>`;
+  return `<img class="player-photo staff-photo ${sizeClass}" data-staff-id="${escapeHtml(person.id)}" src="${escapeHtml(src)}" alt="Foto de ${escapeHtml(person.name)}" width="64" height="72" referrerpolicy="no-referrer"${fallback}>`;
+}
+function openClubView(clubId) {
+  const club = byClub[clubId];
+  if (!club) return;
+  const squad = squadOf(state, clubId).sort((a, b) => b.overall - a.overall);
+  const members = buildClubBoard(clubId);
+  const data = clubhouse.clubs[clubId] ?? {};
+  const honours = data.honours ?? [];
+  const comm = clubCommercialBase(clubId);
+  const own = clubId === state.clubId;
+  const squadRows = squad.map(p => `<tr>
+    <td>${playerButton(p)}</td><td>${p.position}</td><td>${rating(p)}</td><td>${p.age ?? '—'}</td><td>${shortMoney(p.marketValue)}</td>
+    <td>${own ? '<small class="muted">Seu elenco</small>' : `<button class="secondary small" data-action="bid" data-id="${p.id}" ${canManage(state) ? '' : 'disabled'}>Propor</button>`}</td>
+  </tr>`);
+  const boardCards = members.map(person => `<button type="button" class="panel staff-card staff-card-button" data-action="staff-member" data-id="${escapeHtml(person.id)}">
+    ${staffPortraitMarkup(person)}
+    <div class="staff-card-body">
+      <div class="staff-card-top"><p class="kicker">${escapeHtml(person.role)}</p><span class="staff-ger">${person.overall}</span></div>
+      <h2>${escapeHtml(person.name)}</h2>
+      ${traitChips(person.traits)}
+    </div></button>`).join('');
+  showDialog(escapeHtml(club.name), `<div class="profile-hero">
+    <div class="profile-identity">${clubEmblem(club, 'large')}
+      <div><span class="kicker">${escapeHtml(byLeague[club.leagueId]?.name ?? '')}</span><h3>${escapeHtml(club.name)}</h3>
+      <p class="muted">Valuation SAF: <strong>${shortMoney(comm.valuation)}</strong> · Dívida: ${shortMoney(comm.debt)} · Fornecedora: ${escapeHtml(comm.supplier)}</p></div></div>
+    <div class="profile-grade"><strong>${club.reputation}</strong><small>REP</small></div></div>
+    <div class="profile-tabs" role="tablist" aria-label="Informações do clube">
+      ${[['club-squad', `Elenco (${squad.length})`], ['club-board', `Diretoria (${members.length})`], ['club-info', 'Estádio, Camisa e Troféus']].map(([id, label], i) =>
+        `<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-action="profile-tab" data-id="${id}">${label}</button>`).join('')}
+    </div>
+    <div id="panel-club-squad" role="tabpanel" aria-labelledby="tab-club-squad">
+      ${table(['Jogador', 'Pos.', 'GER', 'Idade', 'Valor', 'Ação'], squadRows, 'Elenco de ' + club.name)}
+    </div>
+    <div id="panel-club-board" role="tabpanel" aria-labelledby="tab-club-board" hidden>
+      <section class="staff-grid">${boardCards}</section>
+    </div>
+    <div id="panel-club-info" role="tabpanel" aria-labelledby="tab-club-info" hidden>
+      ${venuePanel(club)}
+      <div class="panel kit-showcase compact-kit" style="margin-top:14px">
+        <div class="kit-preview">${clubKitSvg(club, comm.supplier, comm.sponsors, 'front')}<span>Frente</span></div>
+        <div class="kit-preview">${clubKitSvg(club, comm.supplier, comm.sponsors, 'back')}<span>Costas</span></div>
+      </div>
+      <h3 style="margin-top:16px">Sala de troféus</h3>
+      ${honours.length ? `<div class="honour-grid">${honours.map(t => `<article class="panel trophy-card">${trophyImage(t.name)}<div><h3>${escapeHtml(t.name)}</h3><p>${escapeHtml(t.years.join(' · '))}</p></div></article>`).join('')}</div>` : '<p class="muted">Sem títulos cadastrados na base.</p>'}
+    </div>`, 'profile-dialog wide-dialog athlete-dialog');
+  hydrateStaffPhotos(dialog);
+  hydrateVenuePhotos(dialog);
 }
 function staffDetails(person) {
   const club = person.clubId ? byClub[person.clubId] : null;

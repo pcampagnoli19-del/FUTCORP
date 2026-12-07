@@ -17,117 +17,102 @@
     return String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
-  // 1. Logos SVG sem fundo para campeonatos (garante logo limpa para Série A/B/C/D e ligas sem logo)
-  function leagueBadgeSvg(title, sub, primary, secondary) {
-    return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="${primary}"/>
-          <stop offset="100%" stop-color="${secondary}"/>
-        </linearGradient>
-      </defs>
-      <path d="M32 4 L56 13 V33 C56 47 45 56 32 60 C19 56 8 47 8 33 V13 Z" fill="url(#lg)" stroke="#f5f6ed" stroke-opacity="0.7" stroke-width="2.2"/>
-      <path d="M32 9 L51 16.5 V32.5 C51 43.5 42.5 51 32 54.5 C21.5 51 13 43.5 13 32.5 V16.5 Z" fill="#0b1b26" fill-opacity="0.34"/>
-      <text x="32" y="34" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="16" font-weight="900" fill="#ffffff">${title}</text>
-      <text x="32" y="47" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="8.5" font-weight="800" fill="#f3d28d">${sub}</text>
-    </svg>`);
-  }
+  const wm = (file, width = 1000) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}${width ? '?width=' + width : ''}`;
 
-  // 2. Escudo SVG sem fundo para clubes novos ou sem escudo na base
+  // 1. Escudo de fallback limpo apenas para clubes da Série C/D sem escudo importado
   function clubCrestSvg(code, primary, secondary) {
     return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
       <path d="M32 5 L54 13 V32 C54 45 44 54 32 59 C20 54 10 45 10 32 V13 Z" fill="${primary}" stroke="${secondary}" stroke-width="3"/>
-      <path d="M32 8 L50 15 V32 C50 42 42 50 32 54 Z" fill="${secondary}" fill-opacity="0.18"/>
-      <rect x="13" y="24" width="38" height="16" rx="3" fill="#09151e" fill-opacity="0.65"/>
-      <text x="32" y="36" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="13" font-weight="900" fill="#ffffff">${code.slice(0, 4)}</text>
+      <text x="32" y="37" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="14" font-weight="900" fill="#ffffff">${code.slice(0, 4)}</text>
     </svg>`);
   }
 
-  // 3. Troféus SVG 100% transparentes (sem fundo quadrado!)
-  function trophySvg(kind) {
-    const palette = {
-      libertadores: ['#f7d88b', '#b8892b', '#d9e2ec'],
-      intercontinental: ['#f3d28d', '#a67b26', '#8fd9ce'],
-      clubworld: ['#ffe08a', '#c48f22', '#ffffff'],
-      ucl: ['#e6eef5', '#8fa3b5', '#ffffff'],
-      brazil: ['#ffe26a', '#c99714', '#2eb872'],
-      copabrasil: ['#f7d88b', '#b8861e', '#2eb872'],
-      paulista: ['#e9eff5', '#90a4b8', '#f3d28d'],
-      sudamericana: ['#dfe8f0', '#7e95aa', '#f3d28d']
-    }[kind] ?? ['#f3d28d', '#a67b26', '#ffffff'];
-    const [c1, c2, c3] = palette;
-    if (kind === 'ucl') {
-      return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 76">
-        <defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
-        <path d="M16 14 C6 14 6 34 18 36 M48 14 C58 14 58 34 46 36" fill="none" stroke="url(#t)" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="M18 10 H46 L42 40 C41 47 37 51 32 52 C27 51 23 47 22 40 Z" fill="url(#t)"/>
-        <rect x="27" y="51" width="10" height="10" rx="2" fill="${c2}"/>
-        <path d="M19 61 H45 L48 70 H16 Z" fill="url(#t)"/>
-        <path d="M24 16 L26 38" stroke="${c3}" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>`);
-    }
-    return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 76">
-      <defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
-      <circle cx="32" cy="14" r="8" fill="url(#t)" stroke="${c3}" stroke-opacity="0.45" stroke-width="1.5"/>
-      <path d="M18 22 H46 L42 42 C40 48 36 52 32 53 C28 52 24 48 22 42 Z" fill="url(#t)"/>
-      <path d="M18 25 C10 26 11 39 20 40 M46 25 C54 26 53 39 44 40" fill="none" stroke="url(#t)" stroke-width="3.2" stroke-linecap="round"/>
-      <rect x="28" y="52" width="8" height="9" fill="${c2}"/>
-      <path d="M18 61 H46 L49 71 H15 Z" fill="#183241" stroke="url(#t)" stroke-width="2"/>
-      <rect x="23" y="64" width="18" height="3.5" rx="1.5" fill="${c3}" fill-opacity="0.85"/>
-    </svg>`);
-  }
-
-  // Substitui os troféus com fundo sólido por SVGs transparentes sem fundo
+  // 2. Troféus REAIS em PNG transparente (sem substituir os PNGs reais por desenhos/emojis!)
   if (typeof clubhouse !== 'undefined' && clubhouse.trophies) {
-    for (const key of ['libertadores', 'intercontinental', 'clubworld', 'ucl', 'brazil', 'copabrasil', 'paulista', 'sudamericana']) {
-      clubhouse.trophies[key] = {
-        source: clubhouse.trophies[key]?.source || 'https://www.fifa.com',
-        image: trophySvg(key)
-      };
-    }
+    clubhouse.trophies.libertadores = {
+      source: 'https://commons.wikimedia.org/wiki/File:Conmebol_Copa_Libertadores_Trophy45013.png',
+      image: wm('Conmebol_Copa_Libertadores_Trophy45013.png', 240)
+    };
+    clubhouse.trophies.seriec = {
+      source: 'https://commons.wikimedia.org/wiki/File:BrasileiraoC2015-.png',
+      image: wm('BrasileiraoC2015-.png', 240)
+    };
   }
 
-  // 4. Arte arquitetônica SVG de estádio nas cores do clube (fallback rico quando sem foto)
-  window.stadiumArtSvg = function stadiumArtSvg(club, venueName) {
-    const p = club?.primary || '#1c4d5e';
-    const s = club?.secondary || '#f3d28d';
-    const label = String(venueName || club?.name || 'Estádio').replace(/[<>&"]/g, '');
-    return svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#091824"/>
-          <stop offset="55%" stop-color="${p}" stop-opacity="0.52"/>
-          <stop offset="100%" stop-color="#0c202e"/>
-        </linearGradient>
-        <radialGradient id="glowL" cx="0.22" cy="0.18" r="0.35">
-          <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.55"/>
-          <stop offset="100%" stop-color="#fff8d6" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="glowR" cx="0.78" cy="0.18" r="0.35">
-          <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.55"/>
-          <stop offset="100%" stop-color="#fff8d6" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="pitch" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1d6b45"/>
-          <stop offset="100%" stop-color="#12452d"/>
-        </linearGradient>
-      </defs>
-      <rect width="960" height="420" fill="url(#sky)"/>
-      <rect width="960" height="420" fill="url(#glowL)"/>
-      <rect width="960" height="420" fill="url(#glowR)"/>
-      <path d="M60 250 Q480 120 900 250 L930 330 Q480 250 30 330 Z" fill="#132b3a" stroke="${s}" stroke-opacity="0.45" stroke-width="3"/>
-      <path d="M110 255 Q480 155 850 255 L880 310 Q480 245 80 310 Z" fill="${p}" fill-opacity="0.58"/>
-      <path d="M150 265 Q480 190 810 265 L830 296 Q480 245 130 296 Z" fill="${s}" fill-opacity="0.22"/>
-      <ellipse cx="480" cy="345" rx="410" ry="95" fill="url(#pitch)" stroke="#7ce0a8" stroke-opacity="0.4" stroke-width="2"/>
-      <ellipse cx="480" cy="345" rx="70" ry="20" fill="none" stroke="#d8ffe8" stroke-opacity="0.42" stroke-width="2"/>
-      <line x1="480" y1="255" x2="480" y2="420" stroke="#d8ffe8" stroke-opacity="0.38" stroke-width="2"/>
-      <rect x="190" y="70" width="8" height="120" fill="#2d4c5d"/>
-      <rect x="762" y="70" width="8" height="120" fill="#2d4c5d"/>
-      <rect x="174" y="64" width="40" height="12" rx="4" fill="#fff7d1"/>
-      <rect x="746" y="64" width="40" height="12" rx="4" fill="#fff7d1"/>
-      <text x="920" y="400" text-anchor="end" font-family="Segoe UI,system-ui,sans-serif" font-size="14" font-weight="700" fill="#d0e3e9" fill-opacity="0.55">${label}</text>
-    </svg>`);
+  // 3. Fotos REAIS dos estádios (Wikimedia Commons) + busca automática na Wikipédia para todos os demais
+  const REAL_STADIUM_PHOTOS = {
+    'bra-PAL': wm('AllianzParquePanorâmica.jpg', 1000),
+    'bra-FLA': wm('Maracanã_2014.jpg', 1000),
+    'bra-FLU': wm('Maracanã_2014.jpg', 1000),
+    'bra-SAO': wm('Estádio_do_Morumbi.jpg', 1000),
+    'bra-COR': wm('ARENA_CORINTHIANS.jpg', 1000),
+    'bra-SAN': wm('Estádio_Urbano_Caldeira_-_Vila_Belmiro.jpg', 1000),
+    'bra-BOT': wm('Estádio_Nilton_Santos,_rampa.jpg', 1000),
+    'bra-CAM': wm('ARENA_MRV.jpg', 1000),
+    'bra-CRU': wm('Mineirão_Aérea.jpg', 1000),
+    'bra-GRE': wm('Arena_do_Grêmio_2014.jpg', 1000),
+    'bra-INT': wm('Interior_do_Estádio_Beira_Rio_2024.jpg', 1000),
+    'bra-BAH': wm('Panorama_Arena_Fonte_Nova.jpg', 1000),
+    'bra-CFC': wm('Estádio_Major_Antônio_Couto_Pereira_-_panoramio.jpg', 1000),
+    'bra-VIT': wm('Estádio_Barradão_-_Esporte_Clube_Vitória_6.jpg', 1000),
+    'ger-MUN': wm('Allianz_Arena_zu_verschiedenen_Zeiten.jpg', 1000)
   };
+
+  const wikiThumbCache = new Map();
+  window.fetchWikiThumbnail = async function fetchWikiThumbnail(title, langs = ['pt', 'en']) {
+    if (!title) return null;
+    const key = title + '|' + langs.join(',');
+    if (wikiThumbCache.has(key)) return wikiThumbCache.get(key);
+    const promise = (async () => {
+      for (const lang of langs) {
+        try {
+          const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const img = data?.originalimage?.source || data?.thumbnail?.source;
+          if (img) return img;
+        } catch {}
+      }
+      // Fallback: busca na API de pesquisa da Wikipédia
+      for (const lang of langs) {
+        try {
+          const sUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(title)}&gsrlimit=1&prop=pageimages&pithumbsize=900&format=json&origin=*`;
+          const res = await fetch(sUrl);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const pages = Object.values(data?.query?.pages ?? {});
+          if (pages[0]?.thumbnail?.source) return pages[0].thumbnail.source;
+        } catch {}
+      }
+      return null;
+    })();
+    wikiThumbCache.set(key, promise);
+    return promise;
+  };
+
+  window.resolveClubStadiumPhoto = async function resolveClubStadiumPhoto(clubId) {
+    const venue = clubhouse.clubs[clubId]?.stadium;
+    if (venue?.image) return venue.image;
+    if (REAL_STADIUM_PHOTOS[clubId]) {
+      clubhouse.clubs[clubId] ??= {staff: [], honours: []};
+      clubhouse.clubs[clubId].stadium ??= {};
+      clubhouse.clubs[clubId].stadium.image = REAL_STADIUM_PHOTOS[clubId];
+      return REAL_STADIUM_PHOTOS[clubId];
+    }
+    const query = venue?.article || venue?.name;
+    if (!query) return null;
+    const isBra = (clubhouse.geography[byClub[clubId]?.leagueId] ?? '') === 'BRA';
+    const img = await window.fetchWikiThumbnail(query, isBra ? ['pt', 'en'] : ['en', 'pt']);
+    if (img) {
+      clubhouse.clubs[clubId] ??= {staff: [], honours: []};
+      clubhouse.clubs[clubId].stadium ??= {};
+      clubhouse.clubs[clubId].stadium.image = img;
+    }
+    return img;
+  };
+
+  window.REAL_STADIUM_PHOTOS = REAL_STADIUM_PHOTOS;
 
   // 5. Atualização das Divisões Brasileiras para 2027 (baseada no encerramento de 05/12/2026)
   const braLeague = leagues.find(l => l.id === 'bra');
@@ -264,24 +249,47 @@
   realRosters.sources.brc = {name: 'CBF · Série C 2027', date: '2026-12-06', url: 'https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-c'};
   realRosters.sources.brd = {name: 'CBF · Série D 2027', date: '2026-12-06', url: 'https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-d'};
 
-  clubhouse.leagueLogos.brc = leagueBadgeSvg('C', 'SÉRIE C', '#1b5e20', '#0d3311');
-  clubhouse.leagueLogos.brd = leagueBadgeSvg('D', 'SÉRIE D', '#8c5a14', '#4d2f07');
-  // Garante logo SVG sem fundo para todas as ligas que não tinham logo
-  for (const l of leagues) {
-    if (!clubhouse.leagueLogos[l.id]) {
-      const h = hash27(l.id);
-      const hues = ['#164e63', '#1e3a8a', '#065f46', '#7c2d12', '#581c87', '#831843', '#365314'];
-      const c1 = hues[h % hues.length];
-      const c2 = '#0d1e29';
-      const code = l.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
-      clubhouse.leagueLogos[l.id] = leagueBadgeSvg(code, (clubhouse.geography[l.id] || 'INT').slice(0, 3), c1, c2);
-    }
+  // Logos OFICIAIS das competições (Wikimedia Commons + ESPN CDN — zero escudos genéricos!)
+  clubhouse.leagueLogos.brc = 'https://upload.wikimedia.org/wikipedia/pt/b/ba/Campeonato_Brasileiro_de_Futebol_de_2022_-_S%C3%A9rie_C.png';
+  clubhouse.leagueLogos.brd = wm('Campeonato_Brasileiro_Série_D_logo_(2022).svg', 240);
+  const officialLeagueLogos = {
+    eflchampionship: 'https://a.espncdn.com/i/leaguelogos/soccer/500/24.png',
+    eflleagueone: 'https://a.espncdn.com/i/leaguelogos/soccer/500/25.png',
+    eflleaguetwo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/26.png',
+    scottishpremiership: 'https://a.espncdn.com/i/leaguelogos/soccer/500/45.png',
+    laligahypermotion: 'https://a.espncdn.com/i/leaguelogos/soccer/500/16.png',
+    bundesliga2: 'https://a.espncdn.com/i/leaguelogos/soccer/500/11.png',
+    seriebkt: 'https://a.espncdn.com/i/leaguelogos/soccer/500/13.png',
+    ligue2bkt: 'https://a.espncdn.com/i/leaguelogos/soccer/500/96.png',
+    '1aproleague': 'https://a.espncdn.com/i/leaguelogos/soccer/500/6.png',
+    obundesliga: 'https://a.espncdn.com/i/leaguelogos/soccer/500/5.png',
+    bracksuperleague: 'https://a.espncdn.com/i/leaguelogos/soccer/500/17.png',
+    superliga: 'https://a.espncdn.com/i/leaguelogos/soccer/500/7.png',
+    allsvenskan: 'https://a.espncdn.com/i/leaguelogos/soccer/500/16.png',
+    eliteserien: 'https://a.espncdn.com/i/leaguelogos/soccer/500/13.png',
+    roshnsaudileague: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2488.png',
+    ligacolombia: 'https://a.espncdn.com/i/leaguelogos/soccer/500/1543.png',
+    isuzuutealeague: 'https://a.espncdn.com/i/leaguelogos/soccer/500/1308.png',
+    csl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2350.png',
+    isl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2341.png'
+  };
+  for (const [lid, url] of Object.entries(officialLeagueLogos)) {
+    if (!clubhouse.leagueLogos[lid]) clubhouse.leagueLogos[lid] = url;
   }
 
-  // Garante escudos SVG sem fundo para todos os clubes que eventualmente não tenham escudo
+  // Garante escudos SVG apenas para clubes da Série C/D que não possuem escudo importado
   for (const club of clubs) {
     if (!clubhouse.crests[club.id]) {
       clubhouse.crests[club.id] = clubCrestSvg(club.code || club.name.slice(0, 3).toUpperCase(), club.primary || '#1c4d5e', club.secondary || '#f3d28d');
+    }
+  }
+
+  // Aplica as fotos reais de estádios do Wikimedia Commons onde ainda não havia foto embutida
+  for (const [cid, imgUrl] of Object.entries(REAL_STADIUM_PHOTOS)) {
+    clubhouse.clubs[cid] ??= {staff: [], honours: []};
+    clubhouse.clubs[cid].stadium ??= {};
+    if (!clubhouse.clubs[cid].stadium.image) {
+      clubhouse.clubs[cid].stadium.image = imgUrl;
     }
   }
 
